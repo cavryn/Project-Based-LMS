@@ -1,7 +1,7 @@
 import React from 'react';
 
 interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: 'primary' | 'secondary' | 'warn' | 'danger';
+  variant?: 'primary' | 'secondary' | 'outline' | 'warn' | 'danger';
   size?: 'sm' | 'md' | 'lg';
 }
 
@@ -15,6 +15,7 @@ export const Button: React.FC<ButtonProps> = ({
   const variantClass = {
     primary: 'neo-btn-primary',
     secondary: '',
+    outline: '',
     warn: 'neo-btn-warn',
     danger: 'neo-btn-danger',
   }[variant];
