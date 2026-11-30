@@ -2,13 +2,10 @@ import {
   Entity,
   Property,
   ManyToOne,
-  OneToMany,
-  Collection,
   Index,
 } from '@mikro-orm/core';
 import { CustomBaseEntity } from '../../../common/entities/base.entity.js';
 import { User } from '../../users/entities/user.entity.js';
-import { ClassRoom } from './class-room.entity.js';
 
 @Entity({ tableName: 'courses' })
 export class Course extends CustomBaseEntity {
@@ -27,7 +24,4 @@ export class Course extends CustomBaseEntity {
 
   @ManyToOne(() => User)
   creator!: User; // Dosen pembuat master mata kuliah
-
-  @OneToMany(() => ClassRoom, (classRoom) => classRoom.course)
-  classes = new Collection<ClassRoom>(this);
 }
