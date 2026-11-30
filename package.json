@@ -8,6 +8,7 @@
     "dev:backend": "npm --prefix backend run start:dev",
     "dev:frontend": "npm --prefix frontend run dev",
     "build": "npm --prefix backend run build && npm --prefix frontend run build",
+    "db:migrate": "npm --prefix backend run db:migrate",
     "install:all": "npm install && npm --prefix backend install --legacy-peer-deps && npm --prefix frontend install"
   },
   "devDependencies": {
