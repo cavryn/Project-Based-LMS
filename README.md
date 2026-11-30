@@ -138,5 +138,5 @@ Project-Based-LMS/
 ---
 
 ## 📌 Status Pengerjaan Backlog
-- ✅ **PB-01 (Sprint 1, Epic E00)**: Setup repositori, struktur folder modular, Docker compose, branching strategy `main/be/fe`, dan skeleton app responsif.
+- ✅ **PB-01 (Sprint 1, Epic E00)**: Setup repositori, struktur folder modular, Docker compose, branching strategy `main/BE/FE`, dan skeleton app responsif.
 - ⏳ **PB-02 (Sprint 1, Epic E00)**: Perancangan skema basis data ERD & migrasi MikroORM.
