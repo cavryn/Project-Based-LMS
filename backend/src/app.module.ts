@@ -1,6 +1,12 @@
 import { Module } from '@nestjs/common';
-import { ConfigModule } from '@nestjs/config';
+import { ConfigModule, ConfigService } from '@nestjs/config';
+import { MikroOrmModule } from '@mikro-orm/nestjs';
+import { PostgreSqlDriver } from '@mikro-orm/postgresql';
 import databaseConfig from './config/database.config.js';
+import { User } from './modules/users/entities/user.entity.js';
+import { Course } from './modules/courses/entities/course.entity.js';
+import { ClassRoom } from './modules/courses/entities/class-room.entity.js';
+import { ClassMember } from './modules/courses/entities/class-member.entity.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { UsersModule } from './modules/users/users.module.js';
 import { CoursesModule } from './modules/courses/courses.module.js';
@@ -17,6 +23,16 @@ import { ExportsModule } from './modules/exports/exports.module.js';
     ConfigModule.forRoot({
       isGlobal: true,
       load: [databaseConfig],
+    }),
+    MikroOrmModule.forRootAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (configService: ConfigService) => ({
+        driver: PostgreSqlDriver,
+        clientUrl: configService.get<string>('database.url'),
+        entities: [User, Course, ClassRoom, ClassMember],
+        debug: process.env.NODE_ENV !== 'production',
+      }),
     }),
     AuthModule,
     UsersModule,
