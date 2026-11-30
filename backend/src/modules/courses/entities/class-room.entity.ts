@@ -2,12 +2,15 @@ import {
   Entity,
   Property,
   ManyToOne,
+  OneToMany,
+  Collection,
   Unique,
   Index,
 } from '@mikro-orm/core';
 import { CustomBaseEntity } from '../../../common/entities/base.entity.js';
 import { User } from '../../users/entities/user.entity.js';
 import { Course } from './course.entity.js';
+import { ClassMember } from './class-member.entity.js';
 
 @Entity({ tableName: 'classes' })
 export class ClassRoom extends CustomBaseEntity {
@@ -36,4 +39,7 @@ export class ClassRoom extends CustomBaseEntity {
 
   @Property({ default: true })
   isActive: boolean = true;
+
+  @OneToMany(() => ClassMember, (member) => member.classRoom)
+  members = new Collection<ClassMember>(this);
 }
