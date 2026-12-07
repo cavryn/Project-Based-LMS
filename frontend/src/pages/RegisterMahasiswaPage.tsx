@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import authPatternImg from '../assets/auth-illustration.png';
 
 interface RegisterMahasiswaPageProps {
@@ -40,7 +41,7 @@ export const RegisterMahasiswaPage: React.FC<RegisterMahasiswaPageProps> = ({
 
   return (
     <div className="min-h-screen flex flex-col bg-light-bg dark:bg-dark-bg text-light-on-bg dark:text-dark-on-bg font-body antialiased">
-      {/* Minimal Auth Header */}
+      {/* Header halaman daftar mahasiswa */}
       <header className="bg-light-header dark:bg-dark-header border-b-[3px] border-light-line dark:border-dark-line">
         <div className="w-full px-unit-6 lg:px-unit-12 py-unit-3 flex items-center justify-between gap-unit-4">
           <button
@@ -52,10 +53,10 @@ export const RegisterMahasiswaPage: React.FC<RegisterMahasiswaPageProps> = ({
               className="nb-shadow-sm w-9 h-9 shrink-0 grid place-items-center bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface border-[3px] border-light-line dark:border-dark-line rounded font-headline text-label-md"
               aria-hidden="true"
             >
-              PL
+              GR
             </span>
             <span className="font-headline text-headline-sm text-light-on-surface dark:text-dark-on-surface truncate">
-              PBL-LMS · IF13PP13
+              GARAP
             </span>
           </button>
 
@@ -93,7 +94,7 @@ export const RegisterMahasiswaPage: React.FC<RegisterMahasiswaPageProps> = ({
         </div>
       </header>
 
-      {/* Full-Page Split-Panel Neo-Brutalism Register (Mahasiswa) */}
+      {/* Register (Mahasiswa) */}
       <main className="flex-1 flex">
         <article className="w-full flex-1 bg-light-surface dark:bg-dark-surface grid grid-cols-1 lg:grid-cols-[0.85fr_1.15fr]">
           {/* LEFT PANEL */}
@@ -107,7 +108,12 @@ export const RegisterMahasiswaPage: React.FC<RegisterMahasiswaPageProps> = ({
 
           {/* RIGHT PANEL: Register Mahasiswa Form */}
           <div className="relative bg-light-surface dark:bg-dark-surface p-unit-6 lg:p-unit-12 flex flex-col justify-center">
-            <div className="w-full max-w-[600px] mx-auto flex flex-col gap-unit-6">
+            <motion.div
+              initial={{ opacity: 0, x: 28 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ duration: 0.44, ease: [0.16, 1, 0.3, 1] }}
+              className="w-full max-w-[600px] mx-auto flex flex-col gap-unit-6"
+            >
               <div className="flex flex-col gap-unit-2">
                 <span className="inline-flex self-start px-unit-2 py-unit-1 border-[2px] border-light-line dark:border-dark-line rounded-sm bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-mono text-label-sm uppercase">
                   Pendaftaran Akun Mahasiswa
@@ -276,18 +282,29 @@ export const RegisterMahasiswaPage: React.FC<RegisterMahasiswaPageProps> = ({
                     type="submit"
                     className="nb-btn inline-flex items-center justify-center min-h-12 px-unit-6 py-unit-3 border-[3px] border-light-line dark:border-dark-line rounded bg-light-primary dark:bg-dark-primary hover:bg-light-primary-hover dark:hover:bg-dark-primary-hover text-light-on-primary dark:text-dark-on-primary font-label text-label-lg cursor-pointer"
                   >
-                    Daftar Akun Mahasiswa
+                    Daftar
                   </button>
                 </div>
 
-                {feedback && (
-                  <p role="status" aria-live="polite" className="font-body text-body-sm text-light-primary-text dark:text-dark-primary-text font-bold">
-                    {feedback}
-                  </p>
-                )}
+                <AnimatePresence>
+                  {feedback && (
+                    <motion.p
+                      key={feedback}
+                      initial={{ opacity: 0, scale: 0.96, y: 4 }}
+                      animate={{ opacity: 1, scale: 1, y: 0 }}
+                      exit={{ opacity: 0, scale: 0.96 }}
+                      transition={{ duration: 0.25 }}
+                      role="status"
+                      aria-live="polite"
+                      className="font-body text-body-sm text-light-primary-text dark:text-dark-primary-text font-bold"
+                    >
+                      {feedback}
+                    </motion.p>
+                  )}
+                </AnimatePresence>
               </form>
 
-              {/* Navigation Links */}
+              {/* Tautan ke halaman masuk, daftar dosen, dan beranda */}
               <div className="flex flex-wrap items-center justify-between gap-unit-2 pt-unit-4 border-t-[2px] border-light-line dark:border-dark-line">
                 <button
                   type="button"
@@ -304,16 +321,18 @@ export const RegisterMahasiswaPage: React.FC<RegisterMahasiswaPageProps> = ({
                   >
                     Daftar sebagai Dosen
                   </button>
-                  <button
+                  <motion.button
                     type="button"
+                    whileTap={{ opacity: [1, 0.2, 1] }}
+                    transition={{ duration: 0.28 }}
                     onClick={() => onNavigate('home')}
                     className="font-label text-label-md text-light-muted dark:text-dark-muted underline bg-transparent border-none cursor-pointer p-0"
                   >
                     Kembali ke Beranda
-                  </button>
+                  </motion.button>
                 </div>
               </div>
-            </div>
+            </motion.div>
           </div>
         </article>
       </main>
