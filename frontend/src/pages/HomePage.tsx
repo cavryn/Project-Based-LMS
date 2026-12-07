@@ -1,4 +1,5 @@
 import React from 'react';
+import { motion } from 'motion/react';
 import heroImg from '../assets/hero-illustration.png';
 
 interface HomePageProps {
@@ -12,9 +13,9 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate, theme, onToggleT
 
   return (
     <div className="min-h-screen flex flex-col bg-light-bg dark:bg-dark-bg text-light-on-bg dark:text-dark-on-bg font-body antialiased">
-      {/* Top Site Navigation */}
+      {/* Navbar utama beranda  */}
       <header className="sticky top-0 z-20 bg-light-header dark:bg-dark-header border-b-[3px] border-light-line dark:border-dark-line">
-        <div className="max-w-[1120px] mx-auto px-unit-6 py-unit-3 flex items-center justify-between gap-unit-4">
+        <div className="w-full px-unit-6 py-unit-3 flex items-center justify-between gap-unit-4">
           <a
             href="#top"
             onClick={(e) => {
@@ -27,30 +28,48 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate, theme, onToggleT
               className="nb-shadow-sm w-10 h-10 shrink-0 grid place-items-center bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface border-[3px] border-light-line dark:border-dark-line rounded font-headline text-label-md"
               aria-hidden="true"
             >
-              PL
+              GR
             </span>
             <span className="font-headline text-headline-sm text-light-on-surface dark:text-dark-on-surface truncate">
-              PBL-LMS · IF13PP13
+              GARAP
             </span>
           </a>
 
           <nav aria-label="Navigasi halaman utama" className="hidden md:flex items-center gap-unit-6">
             <a
               href="#tentang"
-              className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface hover:text-light-primary-text dark:hover:text-dark-primary-text no-underline"
+              onClick={(e) => {
+                e.preventDefault();
+                document.getElementById('tentang')?.scrollIntoView({ behavior: 'smooth' });
+              }}
+              className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface hover:text-light-primary-text dark:hover:text-dark-primary-text no-underline cursor-pointer"
             >
-              Tentang Project
+              Tentang
             </a>
             <a
               href="#alur"
-              className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface hover:text-light-primary-text dark:hover:text-dark-primary-text no-underline"
+              onClick={(e) => {
+                e.preventDefault();
+                document.getElementById('alur')?.scrollIntoView({ behavior: 'smooth' });
+              }}
+              className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface hover:text-light-primary-text dark:hover:text-dark-primary-text no-underline cursor-pointer"
             >
               Alur
+            </a>
+            <a
+              href="#hubungi-kami"
+              onClick={(e) => {
+                e.preventDefault();
+                document.getElementById('hubungi-kami')?.scrollIntoView({ behavior: 'smooth' });
+              }}
+              className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface hover:text-light-primary-text dark:hover:text-dark-primary-text no-underline cursor-pointer"
+            >
+              Hubungi Kami
             </a>
           </nav>
 
           <div className="flex items-center gap-unit-3 shrink-0">
-            {/* Theme Toggle Button */}
+            {/* Tombol ganti tema terang/malam */}
             <button
               type="button"
               onClick={onToggleTheme}
@@ -96,19 +115,19 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate, theme, onToggleT
       </header>
 
       <main id="top" className="flex-1">
-        {/* Hero Section */}
+        {/* Bagian pembuka utama */}
         <section className="border-b-[3px] border-light-line dark:border-dark-line">
           <div className="w-full">
             <article className="w-full nb-shadow-lg bg-light-bg dark:bg-dark-bg border-[3px] border-light-line dark:border-dark-line grid grid-cols-1 lg:grid-cols-2 items-stretch overflow-hidden">
               <div className="p-unit-8 lg:p-unit-12 flex flex-col gap-unit-4 items-start justify-center">
                 <span className="inline-flex self-start px-unit-2 py-unit-1 border-[2px] border-light-line dark:border-dark-line rounded-sm bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-mono text-label-sm uppercase">
-                  Project-Based Learning Management System
+                  GARAP
                 </span>
                 <h1 className="font-display text-display-lg-mobile lg:text-display-lg text-light-on-surface dark:text-dark-on-surface text-balance">
                   Pembelajaran berbasis proyek yang terukur dan adil.
                 </h1>
                 <p className="font-body text-body-lg text-light-muted dark:text-dark-muted max-w-prose text-pretty">
-                  PBL-LMS membantu dosen dan mahasiswa mengelola pembelajaran berbasis proyek dengan penilaian yang jelas, kolaboratif, dan adil bagi setiap anggota kelompok.
+                  GARAP membantu dosen dan mahasiswa mengelola pembelajaran berbasis proyek dengan penilaian yang jelas, kolaboratif, dan adil bagi setiap anggota kelompok.
                 </p>
                 <div className="flex flex-wrap items-center gap-unit-3 pt-unit-2">
                   <button
@@ -116,19 +135,13 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate, theme, onToggleT
                     onClick={() => onNavigate('login')}
                     className="nb-btn inline-flex items-center justify-center gap-unit-2 min-h-12 px-unit-6 py-unit-3 border-[3px] border-light-line dark:border-dark-line rounded bg-light-primary dark:bg-dark-primary hover:bg-light-primary-hover dark:hover:bg-dark-primary-hover text-light-on-primary dark:text-dark-on-primary font-label text-label-lg no-underline cursor-pointer"
                   >
-                    <span>Masuk ke PBL-LMS</span>
+                    <span>Masuk ke GARAP</span>
                     <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="square" aria-hidden="true">
                       <path d="M5 12h14" />
                       <path d="M13 6l6 6-6 6" />
                     </svg>
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => onNavigate('register-mahasiswa')}
-                    className="nb-btn inline-flex items-center justify-center gap-unit-2 min-h-12 px-unit-6 py-unit-3 border-[3px] border-light-line dark:border-dark-line rounded bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-label text-label-lg cursor-pointer"
-                  >
-                    Daftar Mahasiswa
-                  </button>
+
                 </div>
               </div>
 
@@ -140,10 +153,10 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate, theme, onToggleT
                 />
               </div>
 
-              {/* 3 Benefit Cards Inside Hero Frame */}
+              {/* Tiga poin keunggulan utama di bawah hero */}
               <div className="lg:col-span-2 px-unit-8 lg:px-unit-12 py-unit-6 bg-light-bg dark:bg-dark-bg">
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-unit-4">
-                  <div className="nb-shadow-md bg-light-bg dark:bg-dark-bg border-[3px] border-light-line dark:border-dark-line rounded p-unit-4 flex items-center gap-unit-3">
+                  <div className="nb-card bg-light-bg dark:bg-dark-bg border-[3px] border-light-line dark:border-dark-line rounded p-unit-4 flex items-center gap-unit-3">
                     <span className="nb-shadow-sm w-10 h-10 shrink-0 grid place-items-center bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary border-[2px] border-light-line dark:border-dark-line rounded-sm" aria-hidden="true">
                       <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="square">
                         <path d="M9 11l3 3L22 4" />
@@ -156,7 +169,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate, theme, onToggleT
                     </div>
                   </div>
 
-                  <div className="nb-shadow-md bg-light-bg dark:bg-dark-bg border-[3px] border-light-line dark:border-dark-line rounded p-unit-4 flex items-center gap-unit-3">
+                  <div className="nb-card bg-light-bg dark:bg-dark-bg border-[3px] border-light-line dark:border-dark-line rounded p-unit-4 flex items-center gap-unit-3">
                     <span className="nb-shadow-sm w-10 h-10 shrink-0 grid place-items-center bg-warn text-on-warn border-[2px] border-light-line dark:border-dark-line rounded-sm" aria-hidden="true">
                       <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="square">
                         <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
@@ -171,7 +184,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate, theme, onToggleT
                     </div>
                   </div>
 
-                  <div className="nb-shadow-md bg-light-bg dark:bg-dark-bg border-[3px] border-light-line dark:border-dark-line rounded p-unit-4 flex items-center gap-unit-3">
+                  <div className="nb-card bg-light-bg dark:bg-dark-bg border-[3px] border-light-line dark:border-dark-line rounded p-unit-4 flex items-center gap-unit-3">
                     <span className="nb-shadow-sm w-10 h-10 shrink-0 grid place-items-center bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface border-[2px] border-light-line dark:border-dark-line rounded-sm" aria-hidden="true">
                       <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="square">
                         <path d="M12 20V10" />
@@ -190,20 +203,49 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate, theme, onToggleT
           </div>
         </section>
 
-        {/* Tentang Project Section */}
+        {/* Tentang Section (Gabungan Tentang Kami + Tentang Project) */}
         <section id="tentang" className="py-unit-12 bg-light-bg dark:bg-dark-bg">
           <div className="max-w-[1120px] mx-auto px-unit-6 flex flex-col gap-unit-6">
             <div className="flex flex-col gap-unit-2">
               <span className="inline-flex self-start px-unit-2 py-unit-1 border-[2px] border-light-line dark:border-dark-line rounded-sm bg-light-surface dark:bg-dark-surface text-light-primary-text dark:text-dark-primary-text font-mono text-label-sm uppercase">
-                Tentang Project
+                Tentang
               </span>
               <h2 className="font-headline text-headline-lg-mobile lg:text-headline-lg text-balance">
                 Mengubah cara penilaian mata kuliah berbasis proyek
               </h2>
             </div>
 
+            {/* Card Panjang di Atas (Tentang Kami) */}
+            <motion.div
+              initial={{ opacity: 0, y: 16 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.15 }}
+              transition={{ duration: 0.42, ease: [0.16, 1, 0.3, 1] }}
+            >
+              <article className="nb-card bg-light-surface dark:bg-dark-surface border-[3px] border-light-line dark:border-dark-line rounded p-unit-6 lg:p-unit-8 flex flex-col gap-unit-4">
+                <div className="flex items-center justify-between gap-unit-3">
+                  <span className="inline-flex px-unit-2 py-unit-1 border-[2px] border-light-line dark:border-dark-line rounded-sm bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-mono text-label-sm uppercase">
+                    Tim Pengembang · IF13PP13
+                  </span>
+                  <span className="w-9 h-9 grid place-items-center border-[2px] border-light-line dark:border-dark-line rounded-sm bg-light-bg dark:bg-dark-bg" aria-hidden="true">
+                    <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="square">
+                      <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                      <circle cx="9" cy="7" r="4" />
+                      <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                      <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                    </svg>
+                  </span>
+                </div>
+                <h3 className="font-headline text-headline-md">GARAP — Project-Based Learning Management System</h3>
+                <p className="font-body text-body-md text-light-muted dark:text-dark-muted">
+                  GARAP dikembangkan sebagai proyek capstone untuk membantu dosen dan mahasiswa mengelola kelas berbasis proyek secara terstruktur—mulai dari pembentukan kelompok, pemantauan tahapan, penilaian rubrik digital, hingga peer assessment anonim yang adil bagi setiap individu.
+                </p>
+              </article>
+            </motion.div>
+
+            {/* 2 Card di Bawah (Tantangan Umum & Pendekatan GARAP) */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-unit-6 items-stretch">
-              <article className="nb-shadow-lg bg-light-surface dark:bg-dark-surface border-[3px] border-light-line dark:border-dark-line rounded p-unit-6 flex flex-col gap-unit-4 h-full">
+              <article className="nb-card bg-light-surface dark:bg-dark-surface border-[3px] border-light-line dark:border-dark-line rounded p-unit-6 flex flex-col gap-unit-4 h-full">
                 <div className="flex items-center justify-between gap-unit-3">
                   <span className="inline-flex px-unit-2 py-unit-1 border-[2px] border-light-line dark:border-dark-line rounded-sm bg-warn text-on-warn font-mono text-label-sm uppercase">Tantangan Umum</span>
                   <span className="w-9 h-9 grid place-items-center border-[2px] border-light-line dark:border-dark-line rounded-sm bg-light-bg dark:bg-dark-bg" aria-hidden="true">
@@ -220,9 +262,9 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate, theme, onToggleT
                 </p>
               </article>
 
-              <article className="nb-shadow-lg bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface border-[3px] border-light-line dark:border-dark-line rounded p-unit-6 flex flex-col gap-unit-4 h-full">
+              <article className="nb-card bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface border-[3px] border-light-line dark:border-dark-line rounded p-unit-6 flex flex-col gap-unit-4 h-full">
                 <div className="flex items-center justify-between gap-unit-3">
-                  <span className="inline-flex px-unit-2 py-unit-1 border-[2px] border-light-line dark:border-dark-line rounded-sm bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-mono text-label-sm uppercase">Pendekatan PBL-LMS</span>
+                  <span className="inline-flex px-unit-2 py-unit-1 border-[2px] border-light-line dark:border-dark-line rounded-sm bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-mono text-label-sm uppercase">Pendekatan GARAP</span>
                   <span className="w-9 h-9 grid place-items-center border-[2px] border-light-line dark:border-dark-line rounded-sm bg-light-bg dark:bg-dark-bg text-light-on-surface dark:text-dark-on-surface" aria-hidden="true">
                     <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="square">
                       <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
@@ -239,7 +281,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate, theme, onToggleT
           </div>
         </section>
 
-        {/* Alur Section */}
+        {/* Bagian alur pembelajaran 4 tahap  */}
         <section id="alur" className="py-unit-12">
           <div className="max-w-[1120px] mx-auto px-unit-6 flex flex-col gap-unit-6">
             <div className="flex flex-col gap-unit-2">
@@ -252,7 +294,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate, theme, onToggleT
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-unit-4 items-stretch">
-              <article className="nb-shadow-md bg-light-surface dark:bg-dark-surface border-[3px] border-light-line dark:border-dark-line rounded p-unit-6 flex flex-col gap-unit-3 h-full">
+              <article className="nb-card bg-light-surface dark:bg-dark-surface border-[3px] border-light-line dark:border-dark-line rounded p-unit-6 flex flex-col gap-unit-3 h-full">
                 <div className="flex items-center justify-between gap-unit-2">
                   <span className="nb-shadow-sm w-10 h-10 grid place-items-center bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary border-[2px] border-light-line dark:border-dark-line rounded-sm font-mono text-mono-md">01</span>
                   <span className="inline-flex px-unit-2 py-unit-1 border-[2px] border-light-line dark:border-dark-line rounded-sm bg-light-surface-2 dark:bg-dark-surface-2 font-mono text-label-sm uppercase">Dosen</span>
@@ -261,7 +303,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate, theme, onToggleT
                 <p className="font-body text-body-sm text-light-muted dark:text-dark-muted">Buat kriteria dan bobot penilaian proyek, lalu bentuk kelompok mahasiswa.</p>
               </article>
 
-              <article className="nb-shadow-md bg-light-surface dark:bg-dark-surface border-[3px] border-light-line dark:border-dark-line rounded p-unit-6 flex flex-col gap-unit-3 h-full">
+              <article className="nb-card bg-light-surface dark:bg-dark-surface border-[3px] border-light-line dark:border-dark-line rounded p-unit-6 flex flex-col gap-unit-3 h-full">
                 <div className="flex items-center justify-between gap-unit-2">
                   <span className="nb-shadow-sm w-10 h-10 grid place-items-center bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary border-[2px] border-light-line dark:border-dark-line rounded-sm font-mono text-mono-md">02</span>
                   <span className="inline-flex px-unit-2 py-unit-1 border-[2px] border-light-line dark:border-dark-line rounded-sm bg-light-surface-2 dark:bg-dark-surface-2 font-mono text-label-sm uppercase">Dosen</span>
@@ -270,7 +312,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate, theme, onToggleT
                 <p className="font-body text-body-sm text-light-muted dark:text-dark-muted">Berikan skor dan catatan perkembangan untuk setiap hasil kerja kelompok.</p>
               </article>
 
-              <article className="nb-shadow-md bg-light-surface dark:bg-dark-surface border-[3px] border-light-line dark:border-dark-line rounded p-unit-6 flex flex-col gap-unit-3 h-full">
+              <article className="nb-card bg-light-surface dark:bg-dark-surface border-[3px] border-light-line dark:border-dark-line rounded p-unit-6 flex flex-col gap-unit-3 h-full">
                 <div className="flex items-center justify-between gap-unit-2">
                   <span className="nb-shadow-sm w-10 h-10 grid place-items-center bg-warn text-on-warn border-[2px] border-light-line dark:border-dark-line rounded-sm font-mono text-mono-md">03</span>
                   <span className="inline-flex px-unit-2 py-unit-1 border-[2px] border-light-line dark:border-dark-line rounded-sm bg-light-surface-2 dark:bg-dark-surface-2 font-mono text-label-sm uppercase">Mahasiswa</span>
@@ -279,7 +321,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate, theme, onToggleT
                 <p className="font-body text-body-sm text-light-muted dark:text-dark-muted">Mahasiswa saling menilai kontribusi rekan satu kelompok secara anonim.</p>
               </article>
 
-              <article className="nb-shadow-md bg-light-surface dark:bg-dark-surface border-[3px] border-light-line dark:border-dark-line rounded p-unit-6 flex flex-col gap-unit-3 h-full">
+              <article className="nb-card bg-light-surface dark:bg-dark-surface border-[3px] border-light-line dark:border-dark-line rounded p-unit-6 flex flex-col gap-unit-3 h-full">
                 <div className="flex items-center justify-between gap-unit-2">
                   <span className="nb-shadow-sm w-10 h-10 grid place-items-center bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary border-[2px] border-light-line dark:border-dark-line rounded-sm font-mono text-mono-md">04</span>
                   <span className="inline-flex px-unit-2 py-unit-1 border-[2px] border-light-line dark:border-dark-line rounded-sm bg-light-surface-2 dark:bg-dark-surface-2 font-mono text-label-sm uppercase">Hasil</span>
@@ -291,16 +333,16 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate, theme, onToggleT
           </div>
         </section>
 
-        {/* Call to Action Banner */}
+        {/* Banner ajakan masuk ke aplikasi */}
         <section className="py-unit-12">
           <div className="max-w-[1120px] mx-auto px-unit-6">
-            <div className="nb-shadow-lg bg-light-header dark:bg-dark-surface border-[3px] border-light-line dark:border-dark-line rounded p-unit-6 lg:p-unit-8 flex flex-col md:flex-row md:items-center justify-between gap-unit-6">
+            <div className="nb-card bg-light-header dark:bg-dark-surface border-[3px] border-light-line dark:border-dark-line rounded p-unit-6 lg:p-unit-8 flex flex-col md:flex-row md:items-center justify-between gap-unit-6">
               <div className="flex flex-col gap-unit-2 max-w-prose">
                 <h2 className="font-headline text-headline-lg-mobile lg:text-headline-md text-light-on-surface dark:text-dark-on-surface">
                   Siap mengelola proyek kelompok dengan lebih adil?
                 </h2>
                 <p className="font-body text-body-md text-light-on-surface dark:text-dark-muted">
-                  Masuk ke PBL-LMS untuk mulai menyusun penilaian atau mengisi evaluasi rekan kelompok Anda.
+                  Masuk ke GARAP untuk mulai menyusun penilaian atau mengisi evaluasi rekan kelompok Anda.
                 </p>
               </div>
               <div className="shrink-0 flex flex-wrap gap-unit-3">
@@ -321,17 +363,17 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate, theme, onToggleT
         </section>
       </main>
 
-      {/* Footer */}
-      <footer className="border-t-[3px] border-light-line dark:border-dark-line bg-light-bg dark:bg-dark-bg py-unit-12">
+      {/* Footer / Hubungi Kami */}
+      <footer id="hubungi-kami" className="border-t-[3px] border-light-line dark:border-dark-line bg-light-bg dark:bg-dark-bg py-unit-12">
         <div className="max-w-[1120px] mx-auto px-unit-6 flex flex-col gap-unit-6">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-unit-6 items-start">
             <div className="flex flex-col gap-unit-3 md:col-span-2">
               <div className="flex items-center gap-unit-3">
                 <span className="nb-shadow-sm w-9 h-9 shrink-0 grid place-items-center bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary border-[3px] border-light-line dark:border-dark-line rounded font-headline text-label-sm" aria-hidden="true">
-                  PL
+                  GR
                 </span>
                 <span className="font-headline text-headline-sm text-light-on-surface dark:text-dark-on-surface">
-                  PBL-LMS · IF13PP13
+                  GARAP
                 </span>
               </div>
               <p className="font-body text-body-sm text-light-muted dark:text-dark-muted max-w-prose">
@@ -356,13 +398,19 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate, theme, onToggleT
                   href="#tentang"
                   className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface hover:text-light-primary-text dark:hover:text-dark-primary-text no-underline"
                 >
-                  Tentang Project
+                  Tentang
                 </a>
                 <a
                   href="#alur"
                   className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface hover:text-light-primary-text dark:hover:text-dark-primary-text no-underline"
                 >
                   Alur
+                </a>
+                <a
+                  href="#hubungi-kami"
+                  className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface hover:text-light-primary-text dark:hover:text-dark-primary-text no-underline"
+                >
+                  Hubungi Kami
                 </a>
                 <button
                   type="button"
@@ -376,7 +424,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate, theme, onToggleT
           </div>
 
           <div className="pt-unit-4 border-t-[2px] border-light-line dark:border-dark-line flex flex-wrap items-center justify-between gap-unit-4">
-            <p className="font-mono text-mono-sm text-light-muted dark:text-dark-muted">© 2026 PBL-LMS · Capstone Project IF13PP13</p>
+            <p className="font-mono text-mono-sm text-light-muted dark:text-dark-muted">© 2026 GARAP</p>
             <p className="font-mono text-mono-sm text-light-muted dark:text-dark-muted">Pembelajaran Berbasis Proyek yang Terukur &amp; Adil</p>
           </div>
         </div>

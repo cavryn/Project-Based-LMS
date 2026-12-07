@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import authPatternImg from '../assets/auth-illustration.png';
 
 interface LoginPageProps {
@@ -15,18 +16,11 @@ export const LoginPage: React.FC<LoginPageProps> = ({
   onLoginSuccess,
 }) => {
   const isDark = theme === 'dark';
-  const [identity, setIdentity] = useState('hendra.w@simulasi.edu');
-  const [password, setPassword] = useState('simulasi2026');
+  const [identity, setIdentity] = useState('');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [selectedRole, setSelectedRole] = useState<'Dosen' | 'Mahasiswa'>('Dosen');
+  const [selectedRole] = useState<'Dosen' | 'Mahasiswa'>('Dosen');
   const [feedback, setFeedback] = useState('');
-
-  const handleSelectDemoRole = (role: 'Dosen' | 'Mahasiswa', id: string) => {
-    setSelectedRole(role);
-    setIdentity(id);
-    setPassword('simulasi2026');
-    setFeedback(`Akun ${role} terisi (${id}). Klik Masuk ke Ruang Kerja.`);
-  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -46,7 +40,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
 
   return (
     <div className="min-h-screen flex flex-col bg-light-bg dark:bg-dark-bg text-light-on-bg dark:text-dark-on-bg font-body antialiased">
-      {/* Minimal Auth Header */}
+      {/* Header halaman masuk */}
       <header className="bg-light-header dark:bg-dark-header border-b-[3px] border-light-line dark:border-dark-line">
         <div className="w-full px-unit-6 lg:px-unit-12 py-unit-3 flex items-center justify-between gap-unit-4">
           <button
@@ -58,10 +52,10 @@ export const LoginPage: React.FC<LoginPageProps> = ({
               className="nb-shadow-sm w-9 h-9 shrink-0 grid place-items-center bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface border-[3px] border-light-line dark:border-dark-line rounded font-headline text-label-md"
               aria-hidden="true"
             >
-              PL
+              GR
             </span>
             <span className="font-headline text-headline-sm text-light-on-surface dark:text-dark-on-surface truncate">
-              PBL-LMS · IF13PP13
+              GARAP
             </span>
           </button>
 
@@ -99,10 +93,10 @@ export const LoginPage: React.FC<LoginPageProps> = ({
         </div>
       </header>
 
-      {/* Full-Page Split-Panel Neo-Brutalism Auth */}
+      {/* Layout dua kolom: ilustrasi di kiri, form di kanan */}
       <main className="flex-1 flex">
         <article className="w-full flex-1 bg-light-surface dark:bg-dark-surface grid grid-cols-1 lg:grid-cols-[0.9fr_1.1fr]">
-          {/* LEFT PANEL: Uploaded Neo-Brutalism Pattern Image */}
+          {/* Panel kiri: ilustrasi grafis */}
           <div className="hidden lg:block relative min-h-[480px] border-r-[3px] border-light-line dark:border-dark-line bg-light-on-surface dark:bg-dark-surface overflow-hidden">
             <img
               src={authPatternImg}
@@ -111,9 +105,14 @@ export const LoginPage: React.FC<LoginPageProps> = ({
             />
           </div>
 
-          {/* RIGHT PANEL: Form Box */}
+          {/* Panel kanan: formulir masuk */}
           <div className="p-unit-8 lg:p-unit-12 flex flex-col justify-center">
-            <div className="w-full max-w-[480px] mx-auto flex flex-col gap-unit-6">
+            <motion.div
+              initial={{ opacity: 0, x: 18 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ duration: 0.42, ease: [0.16, 1, 0.3, 1] }}
+              className="w-full max-w-[480px] mx-auto flex flex-col gap-unit-6"
+            >
               <div className="flex flex-col gap-unit-2">
                 <span className="inline-flex self-start px-unit-2 py-unit-1 border-[2px] border-light-line dark:border-dark-line rounded-sm bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-mono text-label-sm uppercase">
                   Akun Lokal Simulasi
@@ -122,7 +121,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                   Masuk ke Akun Anda
                 </h1>
                 <p className="font-body text-body-md text-light-muted dark:text-dark-muted">
-                  Gunakan email, NUPTK/NIP, atau NIM untuk masuk ke simulasi PBL-LMS.
+                  Gunakan email, NUPTK/NIP, atau NIM untuk masuk ke simulasi GARAP.
                 </p>
               </div>
 
@@ -134,7 +133,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                     type="text"
                     value={identity}
                     onChange={(e) => setIdentity(e.target.value)}
-                    placeholder="nama@simulasi.edu atau NIM"
+                    placeholder="Contoh: nama@simulasi.edu atau NIM"
+                    required
                     className="nb-shadow-sm w-full min-h-12 px-unit-3 py-unit-2 border-[3px] border-light-line dark:border-dark-line rounded bg-light-primary-soft dark:bg-dark-primary-soft text-light-on-primary-soft dark:text-dark-on-primary-soft font-mono text-mono-md focus-visible:outline-[3px] focus-visible:outline-light-focus dark:focus-visible:outline-dark-focus focus-visible:outline-offset-2"
                   />
                 </label>
@@ -147,6 +147,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder="Masukkan kata sandi"
+                      required
                       className="nb-shadow-sm flex-1 min-w-0 min-h-12 px-unit-3 py-unit-2 border-[3px] border-light-line dark:border-dark-line rounded bg-light-primary-soft dark:bg-dark-primary-soft text-light-on-primary-soft dark:text-dark-on-primary-soft font-mono text-mono-md focus-visible:outline-[3px] focus-visible:outline-light-focus dark:focus-visible:outline-dark-focus focus-visible:outline-offset-2"
                     />
                     <button
@@ -184,48 +185,30 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                     type="submit"
                     className="nb-btn inline-flex items-center justify-center min-h-12 px-unit-6 py-unit-3 border-[3px] border-light-line dark:border-dark-line rounded bg-light-primary dark:bg-dark-primary hover:bg-light-primary-hover dark:hover:bg-dark-primary-hover text-light-on-primary dark:text-dark-on-primary font-label text-label-lg cursor-pointer"
                   >
-                    Masuk ke Ruang Kerja
+                    Masuk
                   </button>
                 </div>
 
-                {feedback && (
-                  <p role="status" aria-live="polite" className="font-body text-body-sm text-light-primary-text dark:text-dark-primary-text font-bold">
-                    {feedback}
-                  </p>
-                )}
+                <AnimatePresence>
+                  {feedback && (
+                    <motion.p
+                      key={feedback}
+                      initial={{ opacity: 0, scale: 0.96, y: 4 }}
+                      animate={{ opacity: 1, scale: 1, y: 0 }}
+                      exit={{ opacity: 0, scale: 0.96 }}
+                      transition={{ duration: 0.25 }}
+                      role="status"
+                      aria-live="polite"
+                      className="font-body text-body-sm text-light-primary-text dark:text-dark-primary-text font-bold"
+                    >
+                      {feedback}
+                    </motion.p>
+                  )}
+                </AnimatePresence>
               </form>
 
-              {/* Demo Role Selector & Links */}
+              {/* Tautan ke halaman daftar dan beranda  */}
               <div className="pt-unit-4 border-t-[2px] border-light-line dark:border-dark-line flex flex-col gap-unit-4">
-                <div className="flex items-center justify-between">
-                  <span className="font-mono text-label-sm uppercase text-light-muted dark:text-dark-muted">
-                    Simulasi Akses Cepat:
-                  </span>
-                </div>
-                <div className="grid grid-cols-2 gap-unit-3">
-                  <button
-                    type="button"
-                    onClick={() => handleSelectDemoRole('Dosen', 'hendra.w@simulasi.edu')}
-                    className={`demo-role nb-btn min-h-11 px-unit-3 py-unit-2 border-[3px] border-light-line dark:border-dark-line rounded font-label text-label-md cursor-pointer ${
-                      selectedRole === 'Dosen'
-                        ? 'bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary'
-                        : 'bg-light-surface-2 dark:bg-dark-surface-2'
-                    }`}
-                  >
-                    Dosen (Hendra W.)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleSelectDemoRole('Mahasiswa', '001202601')}
-                    className={`demo-role nb-btn min-h-11 px-unit-3 py-unit-2 border-[3px] border-light-line dark:border-dark-line rounded font-label text-label-md cursor-pointer ${
-                      selectedRole === 'Mahasiswa'
-                        ? 'bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary'
-                        : 'bg-light-surface-2 dark:bg-dark-surface-2'
-                    }`}
-                  >
-                    Mahasiswa (NIM 001)
-                  </button>
-                </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-unit-2 pt-unit-2">
                   <span className="font-body text-body-md text-light-muted dark:text-dark-muted">
@@ -246,16 +229,18 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                       Daftar Dosen
                     </button>
                   </span>
-                  <button
+                  <motion.button
                     type="button"
+                    whileTap={{ opacity: [1, 0.2, 1] }}
+                    transition={{ duration: 0.28 }}
                     onClick={() => onNavigate('home')}
                     className="font-label text-label-md text-light-muted dark:text-dark-muted underline bg-transparent border-none cursor-pointer p-0"
                   >
                     Kembali ke Beranda
-                  </button>
+                  </motion.button>
                 </div>
               </div>
-            </div>
+            </motion.div>
           </div>
         </article>
       </main>
