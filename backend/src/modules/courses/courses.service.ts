@@ -637,4 +637,130 @@ export class CoursesService {
       })),
     };
   }
+
+  // =========================================================================
+  // 3. DASHBOARD MAHASISWA — DAFTAR KELAS YANG DIIKUTI & DETAIL KELAS (US-04)
+  // =========================================================================
+
+  async getStudentEnrolledClasses(studentId: string) {
+    const memberships = await this.em.find(
+      ClassMember,
+      {
+        student: studentId,
+        status: ClassMemberStatus.ACTIVE,
+        classRoom: { isActive: true },
+      },
+      {
+        populate: ['classRoom', 'classRoom.course', 'classRoom.lecturer'],
+        orderBy: { joinedAt: 'DESC' },
+      },
+    );
+
+    if (memberships.length === 0) {
+      return {
+        totalClasses: 0,
+        isEmpty: true,
+        message:
+          'Anda belum mengikuti kelas manapun. Masukkan kode kelas dari dosen untuk bergabung.',
+        classes: [],
+      };
+    }
+
+    const classes = await Promise.all(
+      memberships.map(async (membership) => {
+        const cls = membership.classRoom;
+        const totalStudents = await this.em.count(ClassMember, {
+          classRoom: cls.id,
+          status: ClassMemberStatus.ACTIVE,
+        });
+
+        return {
+          id: cls.id,
+          name: cls.name,
+          academicYear: cls.academicYear ?? null,
+          semester: cls.semester ?? null,
+          classCode: cls.classCode,
+          description: cls.description ?? null,
+          isActive: cls.isActive,
+          joinedAt: membership.joinedAt,
+          totalStudents,
+          course: {
+            id: cls.course.id,
+            code: cls.course.code,
+            name: cls.course.name,
+            sks: cls.course.sks,
+          },
+          lecturer: this.sanitizeUser(cls.lecturer),
+        };
+      }),
+    );
+
+    return {
+      totalClasses: classes.length,
+      isEmpty: false,
+      message: 'Daftar kelas yang diikuti berhasil dimuat',
+      classes,
+    };
+  }
+
+  async getClassDetail(classId: string, userId: string, role: UserRole) {
+    const classRoom = await this.em.findOne(
+      ClassRoom,
+      { id: classId },
+      { populate: ['course', 'lecturer'] },
+    );
+
+    if (!classRoom) {
+      throw new NotFoundException('Kelas tidak ditemukan');
+    }
+
+    let joinedAt: Date | null = null;
+
+    if (role === UserRole.DOSEN) {
+      if (classRoom.lecturer.id !== userId) {
+        throw new ForbiddenException(
+          'Anda tidak memiliki akses ke detail kelas ini',
+        );
+      }
+    } else {
+      const membership = await this.em.findOne(ClassMember, {
+        classRoom: classRoom.id,
+        student: userId,
+        status: ClassMemberStatus.ACTIVE,
+      });
+
+      if (!membership) {
+        throw new ForbiddenException(
+          'Anda tidak terdaftar sebagai peserta aktif di kelas ini',
+        );
+      }
+      joinedAt = membership.joinedAt;
+    }
+
+    const totalStudents = await this.em.count(ClassMember, {
+      classRoom: classRoom.id,
+      status: ClassMemberStatus.ACTIVE,
+    });
+
+    return {
+      id: classRoom.id,
+      name: classRoom.name,
+      academicYear: classRoom.academicYear ?? null,
+      semester: classRoom.semester ?? null,
+      classCode: classRoom.classCode,
+      description: classRoom.description ?? null,
+      isActive: classRoom.isActive,
+      createdAt: classRoom.createdAt,
+      joinedAt,
+      totalStudents,
+      course: {
+        id: classRoom.course.id,
+        code: classRoom.course.code,
+        name: classRoom.course.name,
+        description: classRoom.course.description ?? null,
+        sks: classRoom.course.sks,
+      },
+      lecturer: this.sanitizeUser(classRoom.lecturer),
+    };
+  }
 }
