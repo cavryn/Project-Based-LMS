@@ -39,6 +39,17 @@ export class CoursesController {
   // ENDPOINT KELAS & DASHBOARD (Ditaruh sebelum route ':id')
   // =========================================================================
 
+  @Get('classes/my-classes')
+  getMyClassesByRole(@Request() req: AuthRequest) {
+    return this.coursesService.getMyClassesByRole(req.user.sub, req.user.role);
+  }
+
+  @Get('classes/teaching')
+  @Roles(UserRole.DOSEN)
+  getLecturerCreatedClasses(@Request() req: AuthRequest) {
+    return this.coursesService.getLecturerCreatedClasses(req.user.sub);
+  }
+
   @Get('classes/enrolled')
   @Roles(UserRole.MAHASISWA)
   getStudentEnrolledClasses(@Request() req: AuthRequest) {
