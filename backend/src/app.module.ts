@@ -9,6 +9,8 @@ import { ClassRoom } from './modules/courses/entities/class-room.entity.js';
 import { ClassMember } from './modules/courses/entities/class-member.entity.js';
 import { Project } from './modules/projects/entities/project.entity.js';
 import { ProjectTemplate } from './modules/projects/entities/project-template.entity.js';
+import { Group } from './modules/groups/entities/group.entity.js';
+import { GroupMember } from './modules/groups/entities/group-member.entity.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { UsersModule } from './modules/users/users.module.js';
 import { CoursesModule } from './modules/courses/courses.module.js';
@@ -39,6 +41,8 @@ import { ExportsModule } from './modules/exports/exports.module.js';
           ClassMember,
           Project,
           ProjectTemplate,
+          Group,
+          GroupMember,
         ],
         debug: process.env.NODE_ENV !== 'production',
       }),
