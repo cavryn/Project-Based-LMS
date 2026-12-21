@@ -763,4 +763,71 @@ export class CoursesService {
       lecturer: this.sanitizeUser(classRoom.lecturer),
     };
   }
+
+  // =========================================================================
+  // 4. DASHBOARD DOSEN — DAFTAR KELAS YANG DIBUAT DOSEN (US-05)
+  // =========================================================================
+
+  async getLecturerCreatedClasses(lecturerId: string) {
+    const classRooms = await this.em.find(
+      ClassRoom,
+      { lecturer: lecturerId },
+      {
+        populate: ['course', 'lecturer'],
+        orderBy: { createdAt: 'DESC' },
+      },
+    );
+
+    if (classRooms.length === 0) {
+      return {
+        totalClasses: 0,
+        isEmpty: true,
+        message:
+          'Anda belum membuat kelas apapun. Buat mata kuliah dan kelas baru untuk memulai.',
+        classes: [],
+      };
+    }
+
+    const classes = await Promise.all(
+      classRooms.map(async (cls) => {
+        const totalStudents = await this.em.count(ClassMember, {
+          classRoom: cls.id,
+          status: ClassMemberStatus.ACTIVE,
+        });
+
+        return {
+          id: cls.id,
+          name: cls.name,
+          academicYear: cls.academicYear ?? null,
+          semester: cls.semester ?? null,
+          classCode: cls.classCode,
+          description: cls.description ?? null,
+          isActive: cls.isActive,
+          createdAt: cls.createdAt,
+          totalStudents,
+          course: {
+            id: cls.course.id,
+            code: cls.course.code,
+            name: cls.course.name,
+            sks: cls.course.sks,
+          },
+          lecturer: this.sanitizeUser(cls.lecturer),
+        };
+      }),
+    );
+
+    return {
+      totalClasses: classes.length,
+      isEmpty: false,
+      message: 'Daftar kelas yang dibuat berhasil dimuat',
+      classes,
+    };
+  }
+
+  async getMyClassesByRole(userId: string, role: UserRole) {
+    if (role === UserRole.DOSEN) {
+      return this.getLecturerCreatedClasses(userId);
+    }
+    return this.getStudentEnrolledClasses(userId);
+  }
 }
