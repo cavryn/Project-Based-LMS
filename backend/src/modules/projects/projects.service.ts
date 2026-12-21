@@ -49,7 +49,7 @@ export class ProjectsService {
       return {
         rubric: [],
         peerAssessment: {},
-        timeline: [],
+        assessmentProject: [],
         variables: {},
       };
     }
@@ -63,7 +63,7 @@ export class ProjectsService {
     return {
       rubric: config.rubric ?? [],
       peerAssessment: config.peerAssessment ?? {},
-      timeline: config.timeline ?? [],
+      assessmentProject: config.assessmentProject ?? [],
       variables: config.variables ?? {},
     };
   }

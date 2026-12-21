@@ -14,7 +14,7 @@ export enum ProjectStatus {
 export interface ProjectConfig {
   rubric?: Record<string, unknown>[];
   peerAssessment?: Record<string, unknown>;
-  timeline?: Record<string, unknown>[];
+  assessmentProject?: Record<string, unknown>[]; // Daftar tugas / arahan project mahasiswa
   variables?: Record<string, unknown>;
 }
 

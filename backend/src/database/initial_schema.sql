@@ -120,7 +120,7 @@ CREATE INDEX IF NOT EXISTS "projects_lecturer_id_index" ON "projects" ("lecturer
 CREATE INDEX IF NOT EXISTS "projects_invite_code_index" ON "projects" ("invite_code");
 
 -- 6. PROJECT TEMPLATES TABLE (US-06 & US-07)
--- Konfigurasi template project tersimpan (rubrik, peer assessment, timeline, variabel lain)
+-- Konfigurasi template project tersimpan (rubrik, peer assessment, assessment project, variabel lain)
 CREATE TABLE IF NOT EXISTS "project_templates" (
   "id" uuid NOT NULL DEFAULT gen_random_uuid(),
   "created_at" timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,

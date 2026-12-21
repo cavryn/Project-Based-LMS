@@ -5,7 +5,7 @@ export class CreateProjectDto {
   classRoomId?: string; // Opsional: tautkan ke kelas tertentu
   title!: string;
   description?: string;
-  config?: ProjectConfig; // Konfigurasi project (rubrik, peer assessment, timeline, variabel lain)
+  config?: ProjectConfig; // Konfigurasi project (rubrik, peer assessment, assessment project, variabel lain)
   status?: ProjectStatus;
 
   // Opsi US-06: simpan project ini sebagai template untuk project selanjutnya
