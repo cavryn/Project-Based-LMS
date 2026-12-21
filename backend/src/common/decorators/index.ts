@@ -1,2 +1,1 @@
-// Common Decorators exports (e.g. @Roles, @CurrentUser)
-export {};
+export { ROLES_KEY, Roles } from './roles.decorator.js';

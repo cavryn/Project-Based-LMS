@@ -1,2 +1,2 @@
-// Common Guards exports (e.g. RolesGuard, JwtAuthGuard)
-export {};
+export { JwtAuthGuard } from './jwt-auth.guard.js';
+export { RolesGuard } from './roles.guard.js';
