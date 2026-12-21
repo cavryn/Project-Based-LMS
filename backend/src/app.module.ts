@@ -7,13 +7,11 @@ import { User } from './modules/users/entities/user.entity.js';
 import { Course } from './modules/courses/entities/course.entity.js';
 import { ClassRoom } from './modules/courses/entities/class-room.entity.js';
 import { ClassMember } from './modules/courses/entities/class-member.entity.js';
-import { Project } from './modules/projects/entities/project.entity.js';
-import { ProjectTemplate } from './modules/projects/entities/project-template.entity.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { UsersModule } from './modules/users/users.module.js';
 import { CoursesModule } from './modules/courses/courses.module.js';
 import { GroupsModule } from './modules/groups/groups.module.js';
-import { ProjectsModule } from './modules/projects/projects.module.js';
+import { MilestonesModule } from './modules/milestones/milestones.module.js';
 import { RubricsModule } from './modules/rubrics/rubrics.module.js';
 import { AssessmentsModule } from './modules/assessments/assessments.module.js';
 import { GradesModule } from './modules/grades/grades.module.js';
@@ -32,14 +30,7 @@ import { ExportsModule } from './modules/exports/exports.module.js';
       useFactory: (configService: ConfigService) => ({
         driver: PostgreSqlDriver,
         clientUrl: configService.get<string>('database.url'),
-        entities: [
-          User,
-          Course,
-          ClassRoom,
-          ClassMember,
-          Project,
-          ProjectTemplate,
-        ],
+        entities: [User, Course, ClassRoom, ClassMember],
         debug: process.env.NODE_ENV !== 'production',
       }),
     }),
@@ -47,7 +38,7 @@ import { ExportsModule } from './modules/exports/exports.module.js';
     UsersModule,
     CoursesModule,
     GroupsModule,
-    ProjectsModule,
+    MilestonesModule,
     RubricsModule,
     AssessmentsModule,
     GradesModule,
