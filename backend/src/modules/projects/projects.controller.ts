@@ -2,6 +2,7 @@ import {
   Controller,
   Get,
   Post,
+  Patch,
   Body,
   Param,
   Request,
@@ -11,6 +12,8 @@ import {
 } from '@nestjs/common';
 import { ProjectsService } from './projects.service.js';
 import { CreateProjectDto } from './dto/create-project.dto.js';
+import { CreateProjectFromTemplateDto } from './dto/create-project-from-template.dto.js';
+import { UpdateProjectDto } from './dto/update-project.dto.js';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard.js';
 import { RolesGuard } from '../../common/guards/roles.guard.js';
 import { Roles } from '../../common/decorators/roles.decorator.js';
@@ -35,6 +38,33 @@ export class ProjectsController {
     return this.projectsService.getLecturerProjectTemplates(req.user.sub);
   }
 
+  @Get('templates/:templateId')
+  @Roles(UserRole.DOSEN)
+  getProjectTemplateById(
+    @Param('templateId') templateId: string,
+    @Request() req: AuthRequest,
+  ) {
+    return this.projectsService.getProjectTemplateById(
+      templateId,
+      req.user.sub,
+    );
+  }
+
+  @Post('from-template/:templateId')
+  @Roles(UserRole.DOSEN)
+  @HttpCode(HttpStatus.CREATED)
+  createProjectFromTemplate(
+    @Param('templateId') templateId: string,
+    @Request() req: AuthRequest,
+    @Body() dto: CreateProjectFromTemplateDto,
+  ) {
+    return this.projectsService.createProjectFromTemplate(
+      templateId,
+      req.user.sub,
+      dto,
+    );
+  }
+
   @Post()
   @Roles(UserRole.DOSEN)
   @HttpCode(HttpStatus.CREATED)
@@ -52,5 +82,15 @@ export class ProjectsController {
   @Roles(UserRole.DOSEN)
   getProjectById(@Param('id') id: string, @Request() req: AuthRequest) {
     return this.projectsService.getProjectById(id, req.user.sub);
+  }
+
+  @Patch(':id')
+  @Roles(UserRole.DOSEN)
+  updateProject(
+    @Param('id') id: string,
+    @Request() req: AuthRequest,
+    @Body() dto: UpdateProjectDto,
+  ) {
+    return this.projectsService.updateProject(id, req.user.sub, dto);
   }
 }
