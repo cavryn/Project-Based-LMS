@@ -36,8 +36,14 @@ export class CoursesController {
   constructor(private readonly coursesService: CoursesService) {}
 
   // =========================================================================
-  // ENDPOINT KELAS & PENDAFTARAN VIA KODE (Ditaruh sebelum route ':id')
+  // ENDPOINT KELAS & DASHBOARD (Ditaruh sebelum route ':id')
   // =========================================================================
+
+  @Get('classes/enrolled')
+  @Roles(UserRole.MAHASISWA)
+  getStudentEnrolledClasses(@Request() req: AuthRequest) {
+    return this.coursesService.getStudentEnrolledClasses(req.user.sub);
+  }
 
   @Post('classes/join')
   @Roles(UserRole.MAHASISWA)
@@ -75,6 +81,18 @@ export class CoursesController {
     @Request() req: AuthRequest,
   ) {
     return this.coursesService.getClassMembers(
+      classId,
+      req.user.sub,
+      req.user.role,
+    );
+  }
+
+  @Get('classes/:classId')
+  getClassDetail(
+    @Param('classId') classId: string,
+    @Request() req: AuthRequest,
+  ) {
+    return this.coursesService.getClassDetail(
       classId,
       req.user.sub,
       req.user.role,
