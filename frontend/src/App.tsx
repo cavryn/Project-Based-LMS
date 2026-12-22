@@ -4,10 +4,17 @@ import { HomePage } from './pages/HomePage';
 import { LoginPage } from './pages/LoginPage';
 import { RegisterMahasiswaPage } from './pages/RegisterMahasiswaPage';
 import { RegisterDosenPage } from './pages/RegisterDosenPage';
+<<<<<<< Updated upstream
 import { Navbar } from './components/layout/Navbar';
 import { Button } from './components/common/Button';
 import { Badge } from './components/common/Badge';
 import { Card } from './components/common/Card';
+=======
+import { TambahMataKuliahPage } from './pages/TambahMataKuliahPage';
+import { PeoplePage } from './pages/PeoplePage';
+import { DashboardPage } from './pages/DashboardPage';
+import { TOKEN_STORAGE_KEY, USER_STORAGE_KEY, type AuthUser } from './lib/api';
+>>>>>>> Stashed changes
 
 type PageRoute = 'home' | 'login' | 'register-mahasiswa' | 'register-dosen' | 'dashboard';
 
@@ -34,16 +41,7 @@ export default function App() {
   const [activeRole, setActiveRole] = useState<'dosen' | 'mahasiswa'>('dosen');
   const [currentUser, setCurrentUser] = useState<string>('hendra.w@simulasi.edu');
 
-  // State bobot rubrik untuk simulasi dasbor
-  const [weights, setWeights] = useState([20, 20, 25, 20, 15]);
-  const criteria = [
-    'Kejelasan Masalah & Solusi Produk',
-    'Transparansi Asumsi & Pembuktian',
-    'Engineering & Kompleksitas Teknis',
-    'Kelayakan Ruang Lingkup MVP',
-    'Validasi Pengujian & Etika',
-  ];
-  const totalWeight = weights.reduce((acc, curr) => acc + curr, 0);
+  const [selectedClassId, setSelectedClassId] = useState<string>('');
 
   // Sinkronkan tema terang/malam ke elemen root HTML
   useEffect(() => {
@@ -90,10 +88,21 @@ export default function App() {
     navigateTo('dashboard');
   };
 
+<<<<<<< Updated upstream
   const handleWeightChange = (index: number, val: number) => {
     const next = [...weights];
     next[index] = Number(val) || 0;
     setWeights(next);
+=======
+  const handleLogout = () => {
+    try {
+      localStorage.removeItem(TOKEN_STORAGE_KEY);
+      localStorage.removeItem(USER_STORAGE_KEY);
+    } catch {
+      // Abaikan jika localStorage tidak tersedia
+    }
+    navigateTo('login');
+>>>>>>> Stashed changes
   };
 
   const getPageMotion = (page: PageRoute) => {
@@ -171,6 +180,7 @@ export default function App() {
             />
           )}
 
+<<<<<<< Updated upstream
           {currentPage === 'dashboard' && (
             <div className="min-h-screen flex flex-col bg-light-bg dark:bg-dark-bg text-light-on-bg dark:text-dark-on-bg font-body antialiased">
               <Navbar
@@ -312,6 +322,41 @@ export default function App() {
                 </div>
               </main>
             </div>
+=======
+          {currentPage === 'tambah-mata-kuliah' && (
+            <TambahMataKuliahPage
+              onNavigate={(p) => navigateTo(p as PageRoute)}
+              theme={theme}
+              onToggleTheme={toggleTheme}
+              currentUser={currentUser}
+            />
+          )}
+
+          {currentPage === 'people' && (
+            <PeoplePage
+              onNavigate={(p) => navigateTo(p as PageRoute)}
+              theme={theme}
+              onToggleTheme={toggleTheme}
+              activeRole={activeRole}
+              currentUser={currentUser}
+              initialClassId={selectedClassId}
+            />
+          )}
+
+          {currentPage === 'dashboard' && (
+            <DashboardPage
+              onNavigate={(p) => navigateTo(p as PageRoute)}
+              onSelectClass={(classId) => {
+                setSelectedClassId(classId);
+                navigateTo('people');
+              }}
+              onLogout={handleLogout}
+              theme={theme}
+              onToggleTheme={toggleTheme}
+              activeRole={activeRole}
+              currentUser={currentUser}
+            />
+>>>>>>> Stashed changes
           )}
         </motion.div>
       </AnimatePresence>
