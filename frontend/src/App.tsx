@@ -4,12 +4,15 @@ import { HomePage } from './pages/HomePage';
 import { LoginPage } from './pages/LoginPage';
 import { RegisterMahasiswaPage } from './pages/RegisterMahasiswaPage';
 import { RegisterDosenPage } from './pages/RegisterDosenPage';
+import { TambahMataKuliahPage } from './pages/TambahMataKuliahPage';
+import { PeoplePage } from './pages/PeoplePage';
 import { Navbar } from './components/layout/Navbar';
 import { Button } from './components/common/Button';
 import { Badge } from './components/common/Badge';
 import { Card } from './components/common/Card';
+import { TOKEN_STORAGE_KEY, USER_STORAGE_KEY, type AuthUser } from './lib/api';
 
-type PageRoute = 'home' | 'login' | 'register-mahasiswa' | 'register-dosen' | 'dashboard';
+type PageRoute = 'home' | 'login' | 'register-mahasiswa' | 'register-dosen' | 'dashboard' | 'tambah-mata-kuliah' | 'people';
 
 export default function App() {
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
@@ -28,11 +31,35 @@ export default function App() {
     if (hash === 'register-mahasiswa') return 'register-mahasiswa';
     if (hash === 'register-dosen') return 'register-dosen';
     if (hash === 'dashboard') return 'dashboard';
+    if (hash === 'tambah-mata-kuliah') return 'tambah-mata-kuliah';
+    if (hash === 'people') return 'people';
     return 'home';
   });
 
-  const [activeRole, setActiveRole] = useState<'dosen' | 'mahasiswa'>('dosen');
-  const [currentUser, setCurrentUser] = useState<string>('hendra.w@simulasi.edu');
+  const [activeRole, setActiveRole] = useState<'dosen' | 'mahasiswa'>(() => {
+    try {
+      const saved = localStorage.getItem(USER_STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved) as AuthUser;
+        if (parsed.role === 'dosen' || parsed.role === 'mahasiswa') return parsed.role;
+      }
+    } catch {
+      // Abaikan jika gagal membaca user tersimpan
+    }
+    return 'dosen';
+  });
+  const [currentUser, setCurrentUser] = useState<string>(() => {
+    try {
+      const saved = localStorage.getItem(USER_STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved) as AuthUser;
+        return parsed.name || parsed.email;
+      }
+    } catch {
+      // Abaikan jika gagal membaca user tersimpan
+    }
+    return 'hendra.w@simulasi.edu';
+  });
 
   // State bobot rubrik untuk simulasi dasbor
   const [weights, setWeights] = useState([20, 20, 25, 20, 15]);
@@ -67,6 +94,8 @@ export default function App() {
       else if (hash === 'register-mahasiswa') setCurrentPage('register-mahasiswa');
       else if (hash === 'register-dosen') setCurrentPage('register-dosen');
       else if (hash === 'dashboard') setCurrentPage('dashboard');
+      else if (hash === 'tambah-mata-kuliah') setCurrentPage('tambah-mata-kuliah');
+      else if (hash === 'people') setCurrentPage('people');
       else if (hash === 'home' || !hash) setCurrentPage('home');
     };
 
@@ -88,6 +117,16 @@ export default function App() {
     setActiveRole(role);
     setCurrentUser(identity);
     navigateTo('dashboard');
+  };
+
+  const handleLogout = () => {
+    try {
+      localStorage.removeItem(TOKEN_STORAGE_KEY);
+      localStorage.removeItem(USER_STORAGE_KEY);
+    } catch {
+      // Abaikan jika localStorage tidak tersedia
+    }
+    navigateTo('login');
   };
 
   const handleWeightChange = (index: number, val: number) => {
@@ -171,6 +210,25 @@ export default function App() {
             />
           )}
 
+          {currentPage === 'tambah-mata-kuliah' && (
+            <TambahMataKuliahPage
+              onNavigate={(p) => navigateTo(p as PageRoute)}
+              theme={theme}
+              onToggleTheme={toggleTheme}
+              currentUser={currentUser}
+            />
+          )}
+
+          {currentPage === 'people' && (
+            <PeoplePage
+              onNavigate={(p) => navigateTo(p as PageRoute)}
+              theme={theme}
+              onToggleTheme={toggleTheme}
+              activeRole={activeRole}
+              currentUser={currentUser}
+            />
+          )}
+
           {currentPage === 'dashboard' && (
             <div className="min-h-screen flex flex-col bg-light-bg dark:bg-dark-bg text-light-on-bg dark:text-dark-on-bg font-body antialiased">
               <Navbar
@@ -203,10 +261,18 @@ export default function App() {
                   <div className="flex flex-wrap gap-3 items-center">
                     <Badge variant="primary">Peran: {activeRole.toUpperCase()}</Badge>
                     <Badge variant="soft">PB-04 &amp; PB-05 Terverifikasi</Badge>
+                    {activeRole === 'dosen' && (
+                      <Button variant="primary" size="sm" onClick={() => navigateTo('tambah-mata-kuliah')}>
+                        + Tambah Mata Kuliah
+                      </Button>
+                    )}
+                    <Button variant="warn" size="sm" onClick={() => navigateTo('people')}>
+                      People / Peserta Kelas
+                    </Button>
                     <Button variant="outline" size="sm" onClick={() => navigateTo('home')}>
                       Kembali ke Beranda
                     </Button>
-                    <Button variant="danger" size="sm" onClick={() => navigateTo('login')}>
+                    <Button variant="danger" size="sm" onClick={handleLogout}>
                       Keluar / Ganti Akun
                     </Button>
                   </div>
