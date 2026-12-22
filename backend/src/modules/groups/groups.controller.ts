@@ -1,0 +1,109 @@
+import {
+  Controller,
+  Get,
+  Post,
+  Patch,
+  Body,
+  Param,
+  Request,
+  UseGuards,
+  HttpCode,
+  HttpStatus,
+} from '@nestjs/common';
+import { GroupsService } from './groups.service.js';
+import { RandomizeGroupsDto } from './dto/randomize-groups.dto.js';
+import { CreateGroupSlotsDto } from './dto/create-group-slots.dto.js';
+import { SetStudentGroupAccessDto } from './dto/set-student-group-access.dto.js';
+import { JoinGroupDto } from './dto/join-group.dto.js';
+import { UpdateGroupMemberDto } from './dto/update-group-member.dto.js';
+import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard.js';
+import { RolesGuard } from '../../common/guards/roles.guard.js';
+import { Roles } from '../../common/decorators/roles.decorator.js';
+import { UserRole } from '../users/entities/user.entity.js';
+
+interface AuthRequest {
+  user: {
+    sub: string;
+    email: string;
+    role: UserRole;
+  };
+}
+
+@Controller('groups')
+@UseGuards(JwtAuthGuard, RolesGuard)
+export class GroupsController {
+  constructor(private readonly groupsService: GroupsService) {}
+
+  @Patch('projects/:projectId/student-access')
+  @Roles(UserRole.DOSEN)
+  setStudentGroupAccess(
+    @Param('projectId') projectId: string,
+    @Request() req: AuthRequest,
+    @Body() dto: SetStudentGroupAccessDto,
+  ) {
+    return this.groupsService.setStudentGroupAccess(
+      projectId,
+      req.user.sub,
+      dto,
+    );
+  }
+
+  @Post('projects/:projectId/slots')
+  @Roles(UserRole.DOSEN)
+  @HttpCode(HttpStatus.CREATED)
+  createGroupSlots(
+    @Param('projectId') projectId: string,
+    @Request() req: AuthRequest,
+    @Body() dto: CreateGroupSlotsDto,
+  ) {
+    return this.groupsService.createGroupSlots(projectId, req.user.sub, dto);
+  }
+
+  @Post('projects/:projectId/randomize')
+  @Roles(UserRole.DOSEN)
+  @HttpCode(HttpStatus.OK)
+  randomizeGroups(
+    @Param('projectId') projectId: string,
+    @Request() req: AuthRequest,
+    @Body() dto: RandomizeGroupsDto,
+  ) {
+    return this.groupsService.randomizeGroups(projectId, req.user.sub, dto);
+  }
+
+  @Get('projects/:projectId')
+  getProjectGroups(
+    @Param('projectId') projectId: string,
+    @Request() req: AuthRequest,
+  ) {
+    return this.groupsService.getProjectGroups(
+      projectId,
+      req.user.sub,
+      req.user.role,
+    );
+  }
+
+  @Post(':groupId/join')
+  @Roles(UserRole.MAHASISWA)
+  @HttpCode(HttpStatus.OK)
+  joinGroupSlot(
+    @Param('groupId') groupId: string,
+    @Request() req: AuthRequest,
+    @Body() dto?: JoinGroupDto,
+  ) {
+    return this.groupsService.joinGroupSlot(groupId, req.user.sub, dto);
+  }
+
+  @Patch('members/:membershipId')
+  updateGroupMember(
+    @Param('membershipId') membershipId: string,
+    @Request() req: AuthRequest,
+    @Body() dto: UpdateGroupMemberDto,
+  ) {
+    return this.groupsService.updateGroupMember(
+      membershipId,
+      req.user.sub,
+      req.user.role,
+      dto,
+    );
+  }
+}
