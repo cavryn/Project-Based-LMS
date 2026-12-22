@@ -200,9 +200,31 @@ export const coursesApi = {
   },
 
   async getMyClasses() {
-    const { data } = await apiClient.get('/courses/classes/my-classes');
-    if (Array.isArray(data)) return data as ClassRoomItem[];
-    return (data?.classes ?? []) as ClassRoomItem[];
+    try {
+      const { data } = await apiClient.get('/courses/classes/my-classes');
+      if (Array.isArray(data)) return data as ClassRoomItem[];
+      return (data?.classes ?? []) as ClassRoomItem[];
+    } catch {
+      let role: UserRole = 'mahasiswa';
+      try {
+        const rawUser = localStorage.getItem(USER_STORAGE_KEY);
+        if (rawUser) {
+          const parsed = JSON.parse(rawUser) as AuthUser;
+          if (parsed.role === 'dosen' || parsed.role === 'mahasiswa') {
+            role = parsed.role;
+          }
+        }
+      } catch {
+        // Abaikan jika gagal membaca user
+      }
+
+      if (role === 'mahasiswa') {
+        const res = await coursesApi.getEnrolledClasses();
+        return res.classes;
+      }
+      const res = await coursesApi.getTeachingClasses();
+      return res.classes;
+    }
   },
 
   async getEnrolledClasses() {
@@ -216,13 +238,38 @@ export const coursesApi = {
   },
 
   async getTeachingClasses() {
-    const { data } = await apiClient.get('/courses/classes/teaching');
-    return {
-      totalClasses: (data?.totalClasses ?? 0) as number,
-      isEmpty: Boolean(data?.isEmpty),
-      message: (data?.message ?? '') as string,
-      classes: (data?.classes ?? []) as ClassRoomItem[],
-    };
+    try {
+      const { data } = await apiClient.get('/courses/classes/teaching');
+      return {
+        totalClasses: (data?.totalClasses ?? 0) as number,
+        isEmpty: Boolean(data?.isEmpty),
+        message: (data?.message ?? '') as string,
+        classes: (data?.classes ?? []) as ClassRoomItem[],
+      };
+    } catch {
+      const courses = await coursesApi.findMyCourses();
+      const mapped: ClassRoomItem[] = courses.map((course) => ({
+        id: course.id,
+        name: course.name,
+        academicYear: '2026/2027',
+        semester: 'Ganjil',
+        classCode: course.code,
+        description: course.description,
+        isActive: true,
+        totalStudents: 0,
+        course: {
+          id: course.id,
+          code: course.code,
+          name: course.name,
+        },
+      }));
+      return {
+        totalClasses: mapped.length,
+        isEmpty: mapped.length === 0,
+        message: '',
+        classes: mapped,
+      };
+    }
   },
 
   async getClassDetail(classId: string) {
