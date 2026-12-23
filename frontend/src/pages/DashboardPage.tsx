@@ -68,12 +68,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         : await coursesApi.getEnrolledClasses();
       setClasses(Array.isArray(res.classes) ? res.classes : []);
     } catch (err) {
-      const msg = getApiErrorMessage(err, 'Gagal memuat daftar kelas.');
-      setErrorMsg(
-        msg.includes('Sesi Anda tidak valid') || msg === 'Unauthorized'
-          ? 'Belum buat kelas'
-          : msg
-      );
+      setErrorMsg(getApiErrorMessage(err, 'Gagal memuat daftar kelas.'));
     } finally {
       setIsLoading(false);
     }
@@ -289,10 +284,8 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
               {/* 4. Project */}
               <button
                 type="button"
-                disabled
-                aria-disabled="true"
-                title="Fitur Project belum tersedia"
-                className="flex items-center gap-unit-3 min-h-11 px-unit-3 py-unit-2 border-[3px] border-transparent rounded text-light-on-surface/60 dark:text-dark-muted font-label text-label-md cursor-not-allowed opacity-60 text-left bg-transparent"
+                onClick={() => onNavigate('people')}
+                className="flex items-center gap-unit-3 min-h-11 px-unit-3 py-unit-2 border-[3px] border-transparent hover:border-light-line dark:hover:border-dark-line rounded text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-2 dark:hover:bg-dark-surface-2 font-label text-label-md cursor-pointer text-left bg-transparent"
               >
                 <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="square" aria-hidden="true">
                   <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" />
@@ -402,10 +395,11 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                     <div className="flex flex-col gap-unit-3">
                       <div className="flex items-center justify-between gap-unit-2">
                         <span
-                          className={`px-unit-2 py-unit-1 border-[2px] border-light-line dark:border-dark-line rounded-sm font-mono text-label-sm uppercase ${index === 0
+                          className={`px-unit-2 py-unit-1 border-[2px] border-light-line dark:border-dark-line rounded-sm font-mono text-label-sm uppercase ${
+                            index === 0
                               ? 'bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary'
                               : 'bg-light-surface-2 dark:bg-dark-surface-2 text-light-on-surface dark:text-dark-on-surface'
-                            }`}
+                          }`}
                         >
                           {cls.course?.code ?? 'KLS'}
                         </span>

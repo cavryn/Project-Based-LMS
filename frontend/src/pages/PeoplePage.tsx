@@ -467,10 +467,8 @@ export const PeoplePage: React.FC<PeoplePageProps> = ({
 
               <button
                 type="button"
-                disabled
-                aria-disabled="true"
-                title="Fitur Project belum tersedia"
-                className="flex items-center gap-unit-3 px-unit-3 py-unit-2 rounded font-label text-label-md text-light-on-surface/60 dark:text-dark-muted bg-transparent border-none cursor-not-allowed opacity-60 text-left"
+                onClick={() => onNavigate('dashboard')}
+                className="flex items-center gap-unit-3 px-unit-3 py-unit-2 rounded font-label text-label-md text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface/60 dark:hover:bg-dark-surface/60 bg-transparent border-none cursor-pointer text-left"
               >
                 <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="square" aria-hidden="true">
                   <path d="M4 21V4" />
