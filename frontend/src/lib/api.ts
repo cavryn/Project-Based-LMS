@@ -151,9 +151,6 @@ apiClient.interceptors.request.use((config) => {
 export function getApiErrorMessage(err: unknown, fallback = 'Terjadi kesalahan pada server.'): string {
   if (axios.isAxiosError(err)) {
     const data = err.response?.data as { message?: string | string[] } | undefined;
-    if (err.response?.status === 401 || data?.message === 'Unauthorized') {
-      return 'Sesi Anda tidak valid atau telah berakhir. Silakan klik Keluar lalu masuk kembali.';
-    }
     if (Array.isArray(data?.message)) {
       return data.message.join(', ');
     }
