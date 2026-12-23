@@ -14,6 +14,7 @@ import { ProjectsService } from './projects.service.js';
 import { CreateProjectDto } from './dto/create-project.dto.js';
 import { CreateProjectFromTemplateDto } from './dto/create-project-from-template.dto.js';
 import { UpdateProjectDto } from './dto/update-project.dto.js';
+import { SaveProjectAsTemplateDto } from './dto/save-project-as-template.dto.js';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard.js';
 import { RolesGuard } from '../../common/guards/roles.guard.js';
 import { Roles } from '../../common/decorators/roles.decorator.js';
@@ -82,6 +83,17 @@ export class ProjectsController {
   @Roles(UserRole.DOSEN)
   getProjectById(@Param('id') id: string, @Request() req: AuthRequest) {
     return this.projectsService.getProjectById(id, req.user.sub);
+  }
+
+  @Post(':id/save-as-template')
+  @Roles(UserRole.DOSEN)
+  @HttpCode(HttpStatus.CREATED)
+  saveProjectAsTemplate(
+    @Param('id') id: string,
+    @Request() req: AuthRequest,
+    @Body() dto?: SaveProjectAsTemplateDto,
+  ) {
+    return this.projectsService.saveProjectAsTemplate(id, req.user.sub, dto);
   }
 
   @Patch(':id')
