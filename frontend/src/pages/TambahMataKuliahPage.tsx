@@ -26,12 +26,6 @@ interface TambahMataKuliahPageProps {
   onCourseCreated?: (payload: CourseFormPayload) => void;
 }
 
-const DEFAULT_COURSES = [
-  'Proyek Perangkat Lunak',
-  'Rekayasa Kebutuhan',
-  'Manajemen Proyek TI',
-];
-
 export const TambahMataKuliahPage: React.FC<TambahMataKuliahPageProps> = ({
   onNavigate,
   theme,
@@ -56,7 +50,7 @@ export const TambahMataKuliahPage: React.FC<TambahMataKuliahPageProps> = ({
 
   // State UI sidebar dan umpan balik simpan
   const [courseMenuOpen, setCourseMenuOpen] = useState(true);
-  const [sidebarCourses, setSidebarCourses] = useState<string[]>(DEFAULT_COURSES);
+  const [sidebarCourses, setSidebarCourses] = useState<string[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
@@ -67,12 +61,10 @@ export const TambahMataKuliahPage: React.FC<TambahMataKuliahPageProps> = ({
     coursesApi
       .findMyCourses()
       .then((courses) => {
-        if (courses.length > 0) {
-          setSidebarCourses(courses.map((c) => c.name));
-        }
+        setSidebarCourses(courses.map((c) => c.name));
       })
       .catch(() => {
-        // Biarkan daftar default jika gagal mengambil data
+        setSidebarCourses([]);
       });
   }, []);
 
@@ -288,22 +280,30 @@ export const TambahMataKuliahPage: React.FC<TambahMataKuliahPageProps> = ({
 
                 {courseMenuOpen && (
                   <div className="pl-unit-6 pr-unit-2 py-unit-1 flex flex-col gap-unit-2">
-                    {sidebarCourses.map((courseTitle) => (
-                      <span
-                        key={courseTitle}
-                        className="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface truncate"
-                      >
-                        {courseTitle}
+                    {sidebarCourses.length === 0 ? (
+                      <span className="font-body text-body-sm text-light-on-surface/80 dark:text-dark-muted">
+                        Belum ada kelas
                       </span>
-                    ))}
+                    ) : (
+                      sidebarCourses.map((courseTitle) => (
+                        <span
+                          key={courseTitle}
+                          className="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface truncate"
+                        >
+                          {courseTitle}
+                        </span>
+                      ))
+                    )}
                   </div>
                 )}
               </div>
 
               <button
                 type="button"
-                onClick={() => onNavigate('dashboard')}
-                className="flex items-center gap-unit-3 px-unit-3 py-unit-2 rounded font-label text-label-md text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface/60 dark:hover:bg-dark-surface/60 bg-transparent border-none cursor-pointer text-left"
+                disabled
+                aria-disabled="true"
+                title="Fitur Project belum tersedia"
+                className="flex items-center gap-unit-3 px-unit-3 py-unit-2 rounded font-label text-label-md text-light-on-surface/60 dark:text-dark-muted bg-transparent border-none cursor-not-allowed opacity-60 text-left"
               >
                 <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="square" aria-hidden="true">
                   <path d="M4 21V4" />
@@ -520,11 +520,10 @@ export const TambahMataKuliahPage: React.FC<TambahMataKuliahPageProps> = ({
                     transition={{ duration: 0.2 }}
                     role="status"
                     aria-live="polite"
-                    className={`p-unit-3 border-[2px] border-light-line dark:border-dark-line rounded font-body text-body-sm font-bold ${
-                      feedback.type === 'error'
+                    className={`p-unit-3 border-[2px] border-light-line dark:border-dark-line rounded font-body text-body-sm font-bold ${feedback.type === 'error'
                         ? 'bg-red-100 dark:bg-red-950 text-light-danger dark:text-dark-danger'
                         : 'bg-light-primary-soft dark:bg-dark-primary-soft text-light-primary-text dark:text-dark-primary-text'
-                    }`}
+                      }`}
                   >
                     {feedback.message}
                   </motion.div>
@@ -545,7 +544,7 @@ export const TambahMataKuliahPage: React.FC<TambahMataKuliahPageProps> = ({
                   disabled={isSubmitting}
                   className="nb-btn inline-flex items-center justify-center min-h-11 px-unit-5 py-unit-2 border-[3px] border-light-line dark:border-dark-line rounded bg-light-primary dark:bg-dark-primary hover:bg-light-primary-hover dark:hover:bg-dark-primary-hover text-light-on-primary dark:text-dark-on-primary font-label text-label-md cursor-pointer disabled:opacity-60"
                 >
-                  {isSubmitting ? 'Menyimpan...' : 'Simpan Mata Kuliah'}
+                  {isSubmitting ? 'Menyimpan...' : 'Simpan'}
                 </button>
               </div>
             </form>
