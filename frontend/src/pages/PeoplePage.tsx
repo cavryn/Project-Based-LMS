@@ -16,7 +16,6 @@ interface PeoplePageProps {
   onToggleTheme: () => void;
   activeRole: 'dosen' | 'mahasiswa';
   currentUser?: string;
-  initialClassId?: string;
 }
 
 function getInitials(fullName: string): string {
@@ -36,7 +35,6 @@ export const PeoplePage: React.FC<PeoplePageProps> = ({
   onToggleTheme,
   activeRole,
   currentUser = 'Pengguna GARAP',
-  initialClassId,
 }) => {
   const isDark = theme === 'dark';
   const isDosen = activeRole === 'dosen';
@@ -123,8 +121,8 @@ export const PeoplePage: React.FC<PeoplePageProps> = ({
   );
 
   useEffect(() => {
-    loadMyClasses(initialClassId);
-  }, [loadMyClasses, initialClassId]);
+    loadMyClasses();
+  }, [loadMyClasses]);
 
   const handleSelectClass = async (classId: string) => {
     setSelectedClassId(classId);

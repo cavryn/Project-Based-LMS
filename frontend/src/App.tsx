@@ -6,17 +6,6 @@ import { RegisterMahasiswaPage } from './pages/RegisterMahasiswaPage';
 import { RegisterDosenPage } from './pages/RegisterDosenPage';
 import { TambahMataKuliahPage } from './pages/TambahMataKuliahPage';
 import { PeoplePage } from './pages/PeoplePage';
-import { DashboardPage } from './pages/DashboardPage';
-import { TOKEN_STORAGE_KEY, USER_STORAGE_KEY, type AuthUser } from './lib/api';
-
-type PageRoute =
-  | 'home'
-  | 'login'
-  | 'register-mahasiswa'
-  | 'register-dosen'
-  | 'dashboard'
-  | 'tambah-mata-kuliah'
-  | 'people';
 
 export default function App() {
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
@@ -122,6 +111,12 @@ export default function App() {
       // Abaikan jika localStorage tidak tersedia
     }
     navigateTo('login');
+  };
+
+  const handleWeightChange = (index: number, val: number) => {
+    const next = [...weights];
+    next[index] = Number(val) || 0;
+    setWeights(next);
   };
 
   const getPageMotion = (page: PageRoute) => {

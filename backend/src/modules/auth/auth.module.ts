@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { ConfigModule, ConfigService } from '@nestjs/config';
 import { MikroOrmModule } from '@mikro-orm/nestjs';
 import { JwtModule } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
@@ -11,12 +12,16 @@ import { User } from '../users/entities/user.entity.js';
   imports: [
     MikroOrmModule.forFeature([User]),
     PassportModule,
-    JwtModule.register({
-      secret: process.env.JWT_SECRET ?? 'default_secret',
-      signOptions: {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        expiresIn: (process.env.JWT_EXPIRATION ?? '7d') as any,
-      },
+    JwtModule.registerAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (configService: ConfigService) => ({
+        secret: configService.get<string>('JWT_SECRET') ?? 'default_secret',
+        signOptions: {
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          expiresIn: (configService.get<string>('JWT_EXPIRATION') ?? '7d') as any,
+        },
+      }),
     }),
   ],
   controllers: [AuthController],
