@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import authPatternImg from '../assets/auth-illustration.png';
+import { authApi, getApiErrorMessage } from '../lib/api';
 
 interface RegisterMahasiswaPageProps {
   onNavigate: (page: string) => void;
@@ -24,19 +25,46 @@ export const RegisterMahasiswaPage: React.FC<RegisterMahasiswaPageProps> = ({
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPwd, setShowPwd] = useState(false);
   const [showConfirmPwd, setShowConfirmPwd] = useState(false);
-  const [feedback, setFeedback] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (password && confirmPassword && password !== confirmPassword) {
-      setFeedback('Kata sandi dan konfirmasi kata sandi belum sama.');
+    if (password !== confirmPassword) {
+      setFeedback({ type: 'error', message: 'Kata sandi dan konfirmasi kata sandi belum sama.' });
       return;
     }
-    const studentName = nama.trim() || 'Mahasiswa Baru';
-    setFeedback(`Pendaftaran akun Mahasiswa untuk ${studentName} berhasil diproses (simulasi). Silakan Masuk.`);
-    setTimeout(() => {
-      onNavigate('login');
-    }, 1200);
+
+    setIsSubmitting(true);
+    setFeedback(null);
+
+    try {
+      await authApi.register({
+        name: nama.trim(),
+        email: email.trim(),
+        password,
+        role: 'mahasiswa',
+        identifier: nim.trim(),
+        institution: univ.trim() || undefined,
+        studyProgram: prodi.trim() || undefined,
+        phone: telp.trim() || undefined,
+      });
+
+      setFeedback({
+        type: 'success',
+        message: `Pendaftaran akun Mahasiswa untuk ${nama.trim()} berhasil! Silakan Masuk.`,
+      });
+      setTimeout(() => {
+        onNavigate('login');
+      }, 1200);
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        message: getApiErrorMessage(err, 'Gagal mendaftarkan akun mahasiswa.'),
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -65,11 +93,11 @@ export const RegisterMahasiswaPage: React.FC<RegisterMahasiswaPageProps> = ({
             onClick={onToggleTheme}
             role="switch"
             aria-checked={isDark}
-            aria-label="Ganti mode terang dan malam"
+            aria-label="Ganti mode terang dan gelap"
             className="inline-flex items-center gap-unit-2 min-h-11 px-unit-2 cursor-pointer focus-visible:outline-[3px] focus-visible:outline-light-focus dark:focus-visible:outline-dark-focus rounded"
           >
             <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
-              {isDark ? 'Malam' : 'Terang'}
+              {isDark ? 'Gelap' : 'Terang'}
             </span>
             <span className="nb-shadow-sm flex items-center p-unit-1 w-14 h-8 border-[3px] border-light-line dark:border-dark-line rounded bg-light-surface-2 dark:bg-dark-primary transition-colors duration-switch-slide">
               <span
@@ -280,25 +308,30 @@ export const RegisterMahasiswaPage: React.FC<RegisterMahasiswaPageProps> = ({
                 <div className="flex items-center justify-end pt-unit-1">
                   <button
                     type="submit"
-                    className="nb-btn inline-flex items-center justify-center min-h-12 px-unit-6 py-unit-3 border-[3px] border-light-line dark:border-dark-line rounded bg-light-primary dark:bg-dark-primary hover:bg-light-primary-hover dark:hover:bg-dark-primary-hover text-light-on-primary dark:text-dark-on-primary font-label text-label-lg cursor-pointer"
+                    disabled={isSubmitting}
+                    className="nb-btn inline-flex items-center justify-center min-h-12 px-unit-6 py-unit-3 border-[3px] border-light-line dark:border-dark-line rounded bg-light-primary dark:bg-dark-primary hover:bg-light-primary-hover dark:hover:bg-dark-primary-hover text-light-on-primary dark:text-dark-on-primary font-label text-label-lg cursor-pointer disabled:opacity-60"
                   >
-                    Daftar
+                    {isSubmitting ? 'Mendaftarkan...' : 'Daftar'}
                   </button>
                 </div>
 
                 <AnimatePresence>
                   {feedback && (
                     <motion.p
-                      key={feedback}
+                      key={feedback.message}
                       initial={{ opacity: 0, scale: 0.96, y: 4 }}
                       animate={{ opacity: 1, scale: 1, y: 0 }}
                       exit={{ opacity: 0, scale: 0.96 }}
                       transition={{ duration: 0.25 }}
                       role="status"
                       aria-live="polite"
-                      className="font-body text-body-sm text-light-primary-text dark:text-dark-primary-text font-bold"
+                      className={`font-body text-body-sm font-bold ${
+                        feedback.type === 'error'
+                          ? 'text-light-danger dark:text-dark-danger'
+                          : 'text-light-primary-text dark:text-dark-primary-text'
+                      }`}
                     >
-                      {feedback}
+                      {feedback.message}
                     </motion.p>
                   )}
                 </AnimatePresence>
