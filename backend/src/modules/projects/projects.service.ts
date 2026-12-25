@@ -634,4 +634,29 @@ export class ProjectsService {
       },
     };
   }
+
+  async deleteProject(projectId: string, lecturerId: string) {
+    const project = await this.em.findOne(
+      Project,
+      { id: projectId },
+      { populate: ['lecturer'] },
+    );
+
+    if (!project) {
+      throw new NotFoundException('Project tidak ditemukan');
+    }
+
+    if (project.lecturer.id !== lecturerId) {
+      throw new ForbiddenException(
+        'Hanya dosen pembuat yang dapat menghapus project ini',
+      );
+    }
+
+    await this.em.removeAndFlush(project);
+
+    return {
+      message: 'Project berhasil dihapus',
+      id: projectId,
+    };
+  }
 }

@@ -3,6 +3,7 @@ import {
   Get,
   Post,
   Patch,
+  Delete,
   Body,
   Param,
   Request,
@@ -104,5 +105,11 @@ export class ProjectsController {
     @Body() dto: UpdateProjectDto,
   ) {
     return this.projectsService.updateProject(id, req.user.sub, dto);
+  }
+
+  @Delete(':id')
+  @Roles(UserRole.DOSEN)
+  deleteProject(@Param('id') id: string, @Request() req: AuthRequest) {
+    return this.projectsService.deleteProject(id, req.user.sub);
   }
 }
