@@ -666,4 +666,32 @@ export class GroupsService {
       };
     });
   }
+
+  async deleteGroup(groupId: string, lecturerId: string) {
+    return this.em.transactional(async (txEm) => {
+      const group = await txEm.findOne(
+        Group,
+        { id: groupId },
+        { populate: ['project', 'project.lecturer'] },
+      );
+
+      if (!group) {
+        throw new NotFoundException('Kelompok tidak ditemukan');
+      }
+
+      if (group.project.lecturer.id !== lecturerId) {
+        throw new ForbiddenException(
+          'Hanya dosen pembuat project yang dapat menghapus kelompok ini',
+        );
+      }
+
+      await txEm.nativeDelete(GroupMember, { group: group.id });
+      await txEm.nativeDelete(Group, { id: group.id });
+
+      return {
+        message: 'Kelompok berhasil dihapus',
+        id: groupId,
+      };
+    });
+  }
 }
