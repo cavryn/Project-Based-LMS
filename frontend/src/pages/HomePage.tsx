@@ -69,17 +69,17 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate, theme, onToggleT
           </nav>
 
           <div className="flex items-center gap-unit-3 shrink-0">
-            {/* Tombol ganti tema terang/malam */}
+            {/* Tombol ganti tema terang/gelap */}
             <button
               type="button"
               onClick={onToggleTheme}
               role="switch"
               aria-checked={isDark}
-              aria-label="Ganti mode terang dan malam"
+              aria-label="Ganti mode terang dan gelap"
               className="inline-flex items-center gap-unit-2 min-h-11 px-unit-2 cursor-pointer focus-visible:outline-[3px] focus-visible:outline-light-focus dark:focus-visible:outline-dark-focus rounded"
             >
               <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
-                {isDark ? 'Malam' : 'Terang'}
+                {isDark ? 'Gelap' : 'Terang'}
               </span>
               <span className="nb-shadow-sm flex items-center p-unit-1 w-14 h-8 border-[3px] border-light-line dark:border-dark-line rounded bg-light-surface-2 dark:bg-dark-primary transition-colors duration-switch-slide">
                 <span
