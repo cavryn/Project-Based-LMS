@@ -368,9 +368,15 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
               {/* 4. Project */}
               <button
                 type="button"
-                onClick={() => onNavigate('project')}
-                title={isDosen ? 'Kelola Project & Kelompok' : 'Pilih Kelompok Project'}
-                className="flex items-center gap-unit-3 min-h-11 px-unit-3 py-unit-2 border-[3px] border-transparent hover:border-light-line dark:hover:border-dark-line rounded text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-2 dark:hover:bg-dark-surface-2 font-label text-label-md cursor-pointer text-left bg-transparent"
+                disabled={!isDosen}
+                aria-disabled={!isDosen}
+                onClick={isDosen ? () => onNavigate('project') : undefined}
+                title={isDosen ? 'Kelola Project & Template' : 'Fitur Project mahasiswa belum tersedia'}
+                className={
+                  isDosen
+                    ? 'flex items-center gap-unit-3 min-h-11 px-unit-3 py-unit-2 border-[3px] border-transparent hover:border-light-line dark:hover:border-dark-line rounded text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-2 dark:hover:bg-dark-surface-2 font-label text-label-md cursor-pointer text-left bg-transparent'
+                    : 'flex items-center gap-unit-3 min-h-11 px-unit-3 py-unit-2 border-[3px] border-transparent rounded text-light-on-surface/60 dark:text-dark-muted font-label text-label-md cursor-not-allowed opacity-60 text-left bg-transparent'
+                }
               >
                 <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="square" aria-hidden="true">
                   <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" />
