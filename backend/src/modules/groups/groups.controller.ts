@@ -3,6 +3,7 @@ import {
   Get,
   Post,
   Patch,
+  Delete,
   Body,
   Param,
   Request,
@@ -105,5 +106,11 @@ export class GroupsController {
       req.user.role,
       dto,
     );
+  }
+
+  @Delete(':groupId')
+  @Roles(UserRole.DOSEN)
+  deleteGroup(@Param('groupId') groupId: string, @Request() req: AuthRequest) {
+    return this.groupsService.deleteGroup(groupId, req.user.sub);
   }
 }
