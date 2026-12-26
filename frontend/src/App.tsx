@@ -7,6 +7,7 @@ import { RegisterDosenPage } from './pages/RegisterDosenPage';
 import { TambahMataKuliahPage } from './pages/TambahMataKuliahPage';
 import { PeoplePage } from './pages/PeoplePage';
 import { DashboardPage } from './pages/DashboardPage';
+import { ProjectPage } from './pages/ProjectPage';
 import { TOKEN_STORAGE_KEY, USER_STORAGE_KEY, type AuthUser } from './lib/api';
 
 type PageRoute =
@@ -16,7 +17,8 @@ type PageRoute =
   | 'register-dosen'
   | 'dashboard'
   | 'tambah-mata-kuliah'
-  | 'people';
+  | 'people'
+  | 'project';
 
 export default function App() {
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
@@ -37,6 +39,7 @@ export default function App() {
     if (hash === 'dashboard') return 'dashboard';
     if (hash === 'tambah-mata-kuliah') return 'tambah-mata-kuliah';
     if (hash === 'people') return 'people';
+    if (hash === 'project') return 'project';
     return 'home';
   });
 
@@ -91,6 +94,7 @@ export default function App() {
       else if (hash === 'dashboard') setCurrentPage('dashboard');
       else if (hash === 'tambah-mata-kuliah') setCurrentPage('tambah-mata-kuliah');
       else if (hash === 'people') setCurrentPage('people');
+      else if (hash === 'project') setCurrentPage('project');
       else if (hash === 'home' || !hash) setCurrentPage('home');
     };
 
@@ -230,6 +234,15 @@ export default function App() {
               theme={theme}
               onToggleTheme={toggleTheme}
               activeRole={activeRole}
+              currentUser={currentUser}
+            />
+          )}
+
+          {currentPage === 'project' && (
+            <ProjectPage
+              onNavigate={(p) => navigateTo(p as PageRoute)}
+              theme={theme}
+              onToggleTheme={toggleTheme}
               currentUser={currentUser}
             />
           )}

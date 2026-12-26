@@ -42,6 +42,23 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
   const [joinError, setJoinError] = useState('');
   const [isJoining, setIsJoining] = useState(false);
 
+  // State menu titik tiga & edit/hapus mata kuliah untuk dosen
+  const [openMenuClassId, setOpenMenuClassId] = useState<string | null>(null);
+  const [editingCourse, setEditingCourse] = useState<{
+    courseId: string;
+    code: string;
+    name: string;
+  } | null>(null);
+  const [editCourseCode, setEditCourseCode] = useState('');
+  const [editCourseName, setEditCourseName] = useState('');
+  const [editCourseError, setEditCourseError] = useState('');
+  const [isSavingCourse, setIsSavingCourse] = useState(false);
+  const [confirmDeleteCourse, setConfirmDeleteCourse] = useState<{
+    courseId: string;
+    title: string;
+  } | null>(null);
+  const [isDeletingCourse, setIsDeletingCourse] = useState(false);
+
   const savedUser: AuthUser | null = (() => {
     try {
       const raw = localStorage.getItem(USER_STORAGE_KEY);
@@ -68,7 +85,12 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         : await coursesApi.getEnrolledClasses();
       setClasses(Array.isArray(res.classes) ? res.classes : []);
     } catch (err) {
-      setErrorMsg(getApiErrorMessage(err, 'Gagal memuat daftar kelas.'));
+      const msg = getApiErrorMessage(err, 'Gagal memuat daftar kelas.');
+      setErrorMsg(
+        msg.includes('Sesi Anda tidak valid') || msg === 'Unauthorized'
+          ? 'Belum buat kelas'
+          : msg
+      );
     } finally {
       setIsLoading(false);
     }
@@ -99,6 +121,68 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
       setJoinError(getApiErrorMessage(err, 'Gagal bergabung ke kelas.'));
     } finally {
       setIsJoining(false);
+    }
+  };
+
+  const handleOpenEditCourse = (cls: ClassRoomItem) => {
+    setOpenMenuClassId(null);
+    const courseId = cls.course?.id || cls.id;
+    setEditingCourse({
+      courseId,
+      code: cls.course?.code ?? cls.classCode,
+      name: cls.course?.name ?? cls.name,
+    });
+    setEditCourseCode(cls.course?.code ?? '');
+    setEditCourseName(cls.course?.name ?? cls.name);
+    setEditCourseError('');
+  };
+
+  const handleSaveEditCourse = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingCourse) return;
+    const trimmedCode = editCourseCode.trim().toUpperCase();
+    const trimmedName = editCourseName.trim();
+    if (!trimmedCode || !trimmedName) {
+      setEditCourseError('Kode dan nama mata kuliah wajib diisi.');
+      return;
+    }
+
+    setIsSavingCourse(true);
+    setEditCourseError('');
+    try {
+      await coursesApi.updateCourse(editingCourse.courseId, {
+        code: trimmedCode,
+        name: trimmedName,
+      });
+      setEditingCourse(null);
+      await loadClasses();
+    } catch (err) {
+      setEditCourseError(getApiErrorMessage(err, 'Gagal memperbarui mata kuliah.'));
+    } finally {
+      setIsSavingCourse(false);
+    }
+  };
+
+  const handleDeleteCourse = (cls: ClassRoomItem) => {
+    setOpenMenuClassId(null);
+    const courseId = cls.course?.id || cls.id;
+    const title = cls.course?.name ?? cls.name;
+    setConfirmDeleteCourse({ courseId, title });
+  };
+
+  const confirmDeleteCourseAction = async () => {
+    if (!confirmDeleteCourse) return;
+    setIsDeletingCourse(true);
+    setErrorMsg('');
+    try {
+      await coursesApi.deleteCourse(confirmDeleteCourse.courseId);
+      setConfirmDeleteCourse(null);
+      await loadClasses();
+    } catch (err) {
+      setErrorMsg(getApiErrorMessage(err, 'Gagal menghapus mata kuliah.'));
+      setConfirmDeleteCourse(null);
+    } finally {
+      setIsDeletingCourse(false);
     }
   };
 
@@ -284,8 +368,15 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
               {/* 4. Project */}
               <button
                 type="button"
-                onClick={() => onNavigate('people')}
-                className="flex items-center gap-unit-3 min-h-11 px-unit-3 py-unit-2 border-[3px] border-transparent hover:border-light-line dark:hover:border-dark-line rounded text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-2 dark:hover:bg-dark-surface-2 font-label text-label-md cursor-pointer text-left bg-transparent"
+                disabled={!isDosen}
+                aria-disabled={!isDosen}
+                onClick={isDosen ? () => onNavigate('project') : undefined}
+                title={isDosen ? 'Kelola Project & Template' : 'Fitur Project mahasiswa belum tersedia'}
+                className={
+                  isDosen
+                    ? 'flex items-center gap-unit-3 min-h-11 px-unit-3 py-unit-2 border-[3px] border-transparent hover:border-light-line dark:hover:border-dark-line rounded text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-2 dark:hover:bg-dark-surface-2 font-label text-label-md cursor-pointer text-left bg-transparent'
+                    : 'flex items-center gap-unit-3 min-h-11 px-unit-3 py-unit-2 border-[3px] border-transparent rounded text-light-on-surface/60 dark:text-dark-muted font-label text-label-md cursor-not-allowed opacity-60 text-left bg-transparent'
+                }
               >
                 <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="square" aria-hidden="true">
                   <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" />
@@ -390,22 +481,65 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.3, delay: index * 0.05, ease: [0.16, 1, 0.3, 1] }}
                     onClick={() => onSelectClass(cls.id)}
-                    className="nb-card bg-light-surface dark:bg-dark-surface border-[3px] border-light-line dark:border-dark-line rounded p-unit-6 flex flex-col justify-between gap-unit-4 h-full cursor-pointer"
+                    className="nb-card relative bg-light-surface dark:bg-dark-surface border-[3px] border-light-line dark:border-dark-line rounded p-unit-6 flex flex-col justify-between gap-unit-4 h-full cursor-pointer"
                   >
                     <div className="flex flex-col gap-unit-3">
                       <div className="flex items-center justify-between gap-unit-2">
                         <span
-                          className={`px-unit-2 py-unit-1 border-[2px] border-light-line dark:border-dark-line rounded-sm font-mono text-label-sm uppercase ${
-                            index === 0
+                          className={`px-unit-2 py-unit-1 border-[2px] border-light-line dark:border-dark-line rounded-sm font-mono text-label-sm uppercase ${index === 0
                               ? 'bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary'
                               : 'bg-light-surface-2 dark:bg-dark-surface-2 text-light-on-surface dark:text-dark-on-surface'
-                          }`}
+                            }`}
                         >
                           {cls.course?.code ?? 'KLS'}
                         </span>
-                        <span className="font-mono text-mono-sm font-bold text-light-on-surface dark:text-dark-on-surface tabular-nums">
-                          {cls.totalStudents ?? 0} Mahasiswa
-                        </span>
+
+                        <div
+                          className="flex items-center gap-unit-2 relative"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <span className="font-mono text-mono-sm font-bold text-light-on-surface dark:text-dark-on-surface tabular-nums">
+                            {cls.totalStudents ?? 0} Mahasiswa
+                          </span>
+
+                          {isDosen && (
+                            <>
+                              <button
+                                type="button"
+                                aria-label={`Opsi untuk ${cls.course?.name ?? cls.name}`}
+                                onClick={() =>
+                                  setOpenMenuClassId((prev) => (prev === cls.id ? null : cls.id))
+                                }
+                                className="w-8 h-8 grid place-items-center border-[2px] border-light-line dark:border-dark-line rounded bg-light-surface-2 dark:bg-dark-surface-2 hover:bg-light-primary dark:hover:bg-dark-primary text-light-on-surface dark:text-dark-on-surface cursor-pointer"
+                              >
+                                <svg className="w-4 h-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                                  <circle cx="12" cy="5" r="2" />
+                                  <circle cx="12" cy="12" r="2" />
+                                  <circle cx="12" cy="19" r="2" />
+                                </svg>
+                              </button>
+
+                              {openMenuClassId === cls.id && (
+                                <div className="nb-shadow-sm absolute right-0 top-10 z-30 w-36 bg-light-surface dark:bg-dark-surface border-[3px] border-light-line dark:border-dark-line rounded overflow-hidden flex flex-col">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleOpenEditCourse(cls)}
+                                    className="px-unit-3 py-unit-2 text-left font-label text-label-sm text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-2 dark:hover:bg-dark-surface-2 bg-transparent border-none cursor-pointer"
+                                  >
+                                    Edit
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDeleteCourse(cls)}
+                                    className="px-unit-3 py-unit-2 text-left font-label text-label-sm text-light-danger dark:text-dark-danger hover:bg-red-50 dark:hover:bg-red-950/50 bg-transparent border-t-[2px] border-light-line/20 dark:border-dark-line/20 border-x-0 border-b-0 cursor-pointer"
+                                  >
+                                    Hapus
+                                  </button>
+                                </div>
+                              )}
+                            </>
+                          )}
+                        </div>
                       </div>
 
                       <h3 className="font-headline text-headline-sm text-light-on-surface dark:text-dark-on-surface">
@@ -515,12 +649,180 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                 <button
                   type="submit"
                   disabled={isJoining}
-                  className="nb-btn min-h-10 px-unit-5 py-unit-2 border-[3px] border-light-line dark:border-dark-line rounded bg-light-primary dark:bg-dark-primary hover:bg-light-primary-hover dark:hover:bg-dark-primary-hover text-light-on-primary dark:text-dark-on-primary font-label text-label-md cursor-pointer disabled:opacity-60"
+                  className="nb-btn min-h-10 px-unit-6 py-unit-2 border-[3px] border-light-line dark:border-dark-line rounded bg-light-primary dark:bg-dark-primary hover:bg-light-primary-hover dark:hover:bg-dark-primary-hover text-light-on-primary dark:text-dark-on-primary font-label text-label-md cursor-pointer disabled:opacity-60"
                 >
                   {isJoining ? 'Memproses...' : 'Gabung Kelas'}
                 </button>
               </div>
             </motion.form>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Popup Modal Dosen: Edit Mata Kuliah */}
+      <AnimatePresence>
+        {isDosen && editingCourse && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-unit-4"
+            onClick={() => setEditingCourse(null)}
+          >
+            <motion.form
+              initial={{ opacity: 0, scale: 0.96, y: 10 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, y: 10 }}
+              transition={{ duration: 0.2 }}
+              onClick={(e) => e.stopPropagation()}
+              onSubmit={handleSaveEditCourse}
+              className="nb-shadow-md w-full max-w-md bg-light-surface dark:bg-dark-surface border-[3px] border-light-line dark:border-dark-line rounded p-unit-6 flex flex-col gap-unit-4"
+            >
+              <div className="flex items-start justify-between gap-unit-3">
+                <div>
+                  <span className="font-mono text-label-sm uppercase text-light-primary-text dark:text-dark-primary-text">
+                    Edit Mata Kuliah
+                  </span>
+                  <h2 className="font-headline text-headline-sm text-light-on-surface dark:text-dark-on-surface mt-unit-1">
+                    Perbarui Mata Kuliah
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setEditingCourse(null)}
+                  className="nb-btn w-9 h-9 grid place-items-center border-[3px] border-light-line dark:border-dark-line rounded bg-light-surface-2 dark:bg-dark-surface-2 font-headline text-label-md cursor-pointer"
+                  aria-label="Tutup popup"
+                >
+                  ×
+                </button>
+              </div>
+
+              {editCourseError && (
+                <div className="p-unit-3 border-[3px] border-light-line dark:border-dark-line rounded bg-red-100 dark:bg-red-950 text-light-danger dark:text-dark-danger font-body text-body-sm font-bold">
+                  {editCourseError}
+                </div>
+              )}
+
+              <div className="flex flex-col gap-unit-3">
+                <div className="flex flex-col gap-unit-1">
+                  <label className="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface">
+                    Kode Mata Kuliah
+                  </label>
+                  <input
+                    type="text"
+                    value={editCourseCode}
+                    onChange={(e) => setEditCourseCode(e.target.value)}
+                    className="w-full min-h-11 px-unit-3 py-unit-2 border-[3px] border-light-line dark:border-dark-line rounded bg-light-surface-2 dark:bg-dark-surface-2 font-mono text-mono-md focus:outline-none focus:border-light-primary dark:focus:border-dark-primary"
+                  />
+                </div>
+
+                <div className="flex flex-col gap-unit-1">
+                  <label className="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface">
+                    Nama Mata Kuliah
+                  </label>
+                  <input
+                    type="text"
+                    value={editCourseName}
+                    onChange={(e) => setEditCourseName(e.target.value)}
+                    className="w-full min-h-11 px-unit-3 py-unit-2 border-[3px] border-light-line dark:border-dark-line rounded bg-light-surface-2 dark:bg-dark-surface-2 font-body text-body-md focus:outline-none focus:border-light-primary dark:focus:border-dark-primary"
+                  />
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end gap-unit-2 pt-unit-1">
+                <button
+                  type="button"
+                  onClick={() => setEditingCourse(null)}
+                  className="nb-btn min-h-10 px-unit-4 py-unit-2 border-[3px] border-light-line dark:border-dark-line rounded bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-label text-label-md cursor-pointer"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSavingCourse}
+                  className="nb-btn min-h-10 px-unit-6 py-unit-2 border-[3px] border-light-line dark:border-dark-line rounded bg-light-primary dark:bg-dark-primary hover:bg-light-primary-hover dark:hover:bg-dark-primary-hover text-light-on-primary dark:text-dark-on-primary font-label text-label-md cursor-pointer disabled:opacity-60"
+                >
+                  {isSavingCourse ? 'Menyimpan...' : 'Simpan'}
+                </button>
+              </div>
+            </motion.form>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Popup Card Konfirmasi Hapus Mata Kuliah */}
+      <AnimatePresence>
+        {isDosen && confirmDeleteCourse && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-unit-4"
+            onClick={() => !isDeletingCourse && setConfirmDeleteCourse(null)}
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.96, y: 10 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, y: 10 }}
+              transition={{ duration: 0.2 }}
+              onClick={(e) => e.stopPropagation()}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="confirm-delete-course-title"
+              className="nb-shadow-md w-full max-w-md bg-light-surface dark:bg-dark-surface border-[3px] border-light-line dark:border-dark-line rounded p-unit-6 flex flex-col gap-unit-4"
+            >
+              <div className="flex items-start justify-between gap-unit-3">
+                <div>
+                  <span className="font-mono text-label-sm uppercase text-light-danger dark:text-dark-danger">
+                    Konfirmasi Hapus
+                  </span>
+                  <h2
+                    id="confirm-delete-course-title"
+                    className="font-headline text-headline-sm text-light-on-surface dark:text-dark-on-surface mt-unit-1"
+                  >
+                    Hapus Mata Kuliah?
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  disabled={isDeletingCourse}
+                  onClick={() => setConfirmDeleteCourse(null)}
+                  className="nb-btn w-9 h-9 grid place-items-center border-[3px] border-light-line dark:border-dark-line rounded bg-light-surface-2 dark:bg-dark-surface-2 font-headline text-label-md cursor-pointer disabled:opacity-60"
+                  aria-label="Tutup popup"
+                >
+                  ×
+                </button>
+              </div>
+
+              <p className="font-body text-body-sm text-light-muted dark:text-dark-muted">
+                Apakah Anda yakin ingin menghapus mata kuliah{' '}
+                <strong className="text-light-on-surface dark:text-dark-on-surface">
+                  &ldquo;{confirmDeleteCourse.title}&rdquo;
+                </strong>{' '}
+                beserta kelasnya? Tindakan ini tidak dapat dibatalkan.
+              </p>
+
+              <div className="flex items-center justify-end gap-unit-2 pt-unit-2 border-t-[2px] border-light-line/20 dark:border-dark-line/40">
+                <button
+                  type="button"
+                  disabled={isDeletingCourse}
+                  onClick={() => setConfirmDeleteCourse(null)}
+                  className="nb-btn min-h-10 px-unit-4 py-unit-2 border-[3px] border-light-line dark:border-dark-line rounded bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-label text-label-md cursor-pointer disabled:opacity-60"
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  disabled={isDeletingCourse}
+                  onClick={confirmDeleteCourseAction}
+                  className="nb-btn min-h-10 px-unit-6 py-unit-2 border-[3px] border-light-line dark:border-dark-line rounded bg-light-danger dark:bg-dark-danger text-light-on-danger dark:text-dark-on-danger font-label text-label-md cursor-pointer disabled:opacity-60"
+                >
+                  {isDeletingCourse ? 'Menghapus...' : 'Hapus Mata Kuliah'}
+                </button>
+              </div>
+            </motion.div>
           </motion.div>
         )}
       </AnimatePresence>

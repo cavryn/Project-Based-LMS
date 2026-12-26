@@ -153,6 +153,9 @@ apiClient.interceptors.request.use((config) => {
 export function getApiErrorMessage(err: unknown, fallback = 'Terjadi kesalahan pada server.'): string {
   if (axios.isAxiosError(err)) {
     const data = err.response?.data as { message?: string | string[] } | undefined;
+    if (err.response?.status === 401 || data?.message === 'Unauthorized') {
+      return 'Sesi Anda tidak valid atau telah berakhir. Silakan klik Keluar lalu masuk kembali.';
+    }
     if (Array.isArray(data?.message)) {
       return data.message.join(', ');
     }
@@ -192,6 +195,16 @@ export const coursesApi = {
   async findMyCourses() {
     const { data } = await apiClient.get('/courses');
     return data as CourseItem[];
+  },
+
+  async updateCourse(courseId: string, payload: Partial<CreateCoursePayload>) {
+    const { data } = await apiClient.patch(`/courses/${courseId}`, payload);
+    return data as { message: string; course: CourseItem };
+  },
+
+  async deleteCourse(courseId: string) {
+    const { data } = await apiClient.delete(`/courses/${courseId}`);
+    return data as { message: string };
   },
 
   async createClassRoom(courseId: string, payload: CreateClassRoomPayload) {
@@ -314,5 +327,123 @@ export const coursesApi = {
       }
       throw err;
     }
+  },
+};
+
+export type ProjectStatus = 'draft' | 'active' | 'completed' | 'archived';
+
+export interface ProjectConfig {
+  rubric?: Record<string, unknown>[];
+  peerAssessment?: Record<string, unknown>;
+  assessmentProject?: Record<string, unknown>[];
+  variables?: Record<string, unknown>;
+}
+
+export interface ProjectItem {
+  id: string;
+  title: string;
+  description: string | null;
+  inviteCode: string;
+  status: ProjectStatus;
+  config: ProjectConfig;
+  createdAt?: string;
+  updatedAt?: string;
+  course?: {
+    id: string;
+    code: string;
+    name: string;
+  };
+  classRoom?: {
+    id: string;
+    name: string;
+    classCode: string;
+  } | null;
+}
+
+export interface ProjectTemplateItem {
+  id: string;
+  name: string;
+  description: string | null;
+  config: ProjectConfig;
+  createdAt?: string;
+  updatedAt?: string;
+  course?: {
+    id: string;
+    code: string;
+    name: string;
+  } | null;
+}
+
+export interface CreateProjectPayload {
+  courseId: string;
+  classRoomId?: string;
+  title: string;
+  description?: string;
+  config?: ProjectConfig;
+  status?: ProjectStatus;
+  saveAsTemplate?: boolean;
+  templateName?: string;
+  templateDescription?: string;
+}
+
+export interface CreateProjectFromTemplatePayload {
+  courseId?: string;
+  classRoomId?: string;
+  title?: string;
+  description?: string;
+  status?: ProjectStatus;
+  configOverrides?: ProjectConfig;
+}
+
+export interface UpdateProjectPayload {
+  title?: string;
+  description?: string;
+  status?: ProjectStatus;
+  config?: ProjectConfig;
+}
+
+export const projectsApi = {
+  async createProject(payload: CreateProjectPayload) {
+    const { data } = await apiClient.post('/projects', payload);
+    return data as {
+      message: string;
+      project: ProjectItem;
+      template?: ProjectTemplateItem;
+    };
+  },
+
+  async getProjects() {
+    const { data } = await apiClient.get('/projects');
+    return (Array.isArray(data) ? data : (data?.projects ?? [])) as ProjectItem[];
+  },
+
+  async getProjectById(id: string) {
+    const { data } = await apiClient.get(`/projects/${id}`);
+    return data as ProjectItem;
+  },
+
+  async updateProject(id: string, payload: UpdateProjectPayload) {
+    const { data } = await apiClient.patch(`/projects/${id}`, payload);
+    return data as { message: string; project: ProjectItem };
+  },
+
+  async deleteProject(id: string) {
+    const { data } = await apiClient.delete(`/projects/${id}`);
+    return data as { message: string };
+  },
+
+  async getTemplates() {
+    const { data } = await apiClient.get('/projects/templates');
+    return (Array.isArray(data) ? data : (data?.templates ?? [])) as ProjectTemplateItem[];
+  },
+
+  async getTemplateById(templateId: string) {
+    const { data } = await apiClient.get(`/projects/templates/${templateId}`);
+    return data as ProjectTemplateItem;
+  },
+
+  async createFromTemplate(templateId: string, payload: CreateProjectFromTemplatePayload) {
+    const { data } = await apiClient.post(`/projects/from-template/${templateId}`, payload);
+    return data as { message: string; project: ProjectItem };
   },
 };
