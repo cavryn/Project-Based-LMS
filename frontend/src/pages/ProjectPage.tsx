@@ -3,19 +3,14 @@ import { AnimatePresence, motion } from 'motion/react';
 import {
   coursesApi,
   getApiErrorMessage,
-  groupsApi,
   projectsApi,
   TOKEN_STORAGE_KEY,
   USER_STORAGE_KEY,
   type AuthUser,
-  type ClassMemberStudent,
-  type ClassRoomItem,
   type CourseItem,
-  type ProjectGroupsResponse,
   type ProjectItem,
   type ProjectStatus,
   type ProjectTemplateItem,
-  type RandomizeGroupsPayload,
 } from '../lib/api';
 
 interface ProjectPageProps {
@@ -25,8 +20,7 @@ interface ProjectPageProps {
   currentUser?: string;
 }
 
-type ViewMode = 'list' | 'form' | 'detail';
-type DetailTab = 'assessment' | 'rubric' | 'kelompok';
+type ViewMode = 'list' | 'form';
 
 export const ProjectPage: React.FC<ProjectPageProps> = ({
   onNavigate,
@@ -62,143 +56,6 @@ export const ProjectPage: React.FC<ProjectPageProps> = ({
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(
     null,
   );
-
-  // State Detail Project & Kelompok (US-08)
-  const [activeProject, setActiveProject] = useState<ProjectItem | null>(null);
-  const [activeDetailTab, setActiveDetailTab] = useState<DetailTab>('kelompok');
-  const [groupsData, setGroupsData] = useState<ProjectGroupsResponse | null>(null);
-  const [isLoadingGroups, setIsLoadingGroups] = useState(false);
-  const [classRooms, setClassRooms] = useState<ClassRoomItem[]>([]);
-  const [unassignedStudents, setUnassignedStudents] = useState<ClassMemberStudent[]>([]);
-  const [expandedGroupId, setExpandedGroupId] = useState<string | null>(null);
-
-  // State Popup Randomize Kelompok (US-08: groupCount, maxMembers, classRoomId)
-  const [showRandomizeModal, setShowRandomizeModal] = useState(false);
-  const [randomizeClassRoomId, setRandomizeClassRoomId] = useState('');
-  const [randomizeGroupCount, setRandomizeGroupCount] = useState('');
-  const [randomizeMaxMembers, setRandomizeMaxMembers] = useState('');
-  const [randomizeError, setRandomizeError] = useState('');
-  const [isRandomizing, setIsRandomizing] = useState(false);
-
-  const loadProjectGroupsAndMembers = useCallback(
-    async (project: ProjectItem, overrideClassId?: string) => {
-      setIsLoadingGroups(true);
-      try {
-        const [groupsRes, classesRes] = await Promise.all([
-          groupsApi.getProjectGroups(project.id),
-          coursesApi.getTeachingClasses().catch(() => ({ classes: [] as ClassRoomItem[] })),
-        ]);
-        setGroupsData(groupsRes);
-        const allClasses = Array.isArray(classesRes.classes) ? classesRes.classes : [];
-        const courseClasses = project.course?.id
-          ? allClasses.filter((c) => !c.course?.id || c.course.id === project.course?.id)
-          : allClasses;
-        const matchedClasses = courseClasses.length > 0 ? courseClasses : allClasses;
-        setClassRooms(matchedClasses);
-
-        const targetClassId =
-          overrideClassId || project.classRoom?.id || matchedClasses[0]?.id || '';
-        if (targetClassId) {
-          try {
-            const membersRes = await coursesApi.getClassMembers(targetClassId);
-            const assignedIds = new Set(
-              groupsRes.groups.flatMap((g) => g.members.map((m) => m.student.id)),
-            );
-            setUnassignedStudents(
-              membersRes.students.filter((s) => !assignedIds.has(s.id)),
-            );
-          } catch {
-            setUnassignedStudents([]);
-          }
-        } else {
-          setUnassignedStudents([]);
-        }
-      } catch (err) {
-        setFeedback({
-          type: 'error',
-          message: getApiErrorMessage(err, 'Gagal memuat daftar kelompok project.'),
-        });
-      } finally {
-        setIsLoadingGroups(false);
-      }
-    },
-    [],
-  );
-
-  const openProjectDetail = async (project: ProjectItem) => {
-    setOpenMenuProjectId(null);
-    setFeedback(null);
-    setActiveProject(project);
-    setActiveDetailTab('kelompok');
-    setExpandedGroupId(null);
-    setViewMode('detail');
-    await loadProjectGroupsAndMembers(project);
-  };
-
-  const openRandomizePopup = () => {
-    setRandomizeError('');
-    setRandomizeClassRoomId(
-      activeProject?.classRoom?.id ?? classRooms[0]?.id ?? '',
-    );
-    setRandomizeGroupCount('');
-    setRandomizeMaxMembers('');
-    setShowRandomizeModal(true);
-  };
-
-  const handleRandomizeSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!activeProject) return;
-
-    const trimmedCount = randomizeGroupCount.trim();
-    const trimmedMax = randomizeMaxMembers.trim();
-
-    if (!trimmedCount && !trimmedMax) {
-      setRandomizeError(
-        'Masukkan minimal jumlah kelompok (groupCount) atau batas anggota (maxMembers).',
-      );
-      return;
-    }
-
-    const payload: RandomizeGroupsPayload = {};
-    if (trimmedCount) {
-      const parsedCount = Number(trimmedCount);
-      if (!Number.isInteger(parsedCount) || parsedCount < 1) {
-        setRandomizeError('Jumlah kelompok harus bilangan bulat minimal 1.');
-        return;
-      }
-      payload.groupCount = parsedCount;
-    }
-    if (trimmedMax) {
-      const parsedMax = Number(trimmedMax);
-      if (!Number.isInteger(parsedMax) || parsedMax < 1) {
-        setRandomizeError('Batas anggota per kelompok harus bilangan bulat minimal 1.');
-        return;
-      }
-      payload.maxMembers = parsedMax;
-    }
-    if (randomizeClassRoomId.trim()) {
-      payload.classRoomId = randomizeClassRoomId.trim();
-    }
-
-    setIsRandomizing(true);
-    setRandomizeError('');
-    try {
-      const res = await groupsApi.randomizeGroups(activeProject.id, payload);
-      setGroupsData(res);
-      setShowRandomizeModal(false);
-      setFeedback({
-        type: 'success',
-        message: res.message || 'Berhasil membagi mahasiswa ke dalam kelompok secara acak.',
-      });
-      await loadProjectGroupsAndMembers(activeProject, payload.classRoomId);
-    } catch (err) {
-      setRandomizeError(
-        getApiErrorMessage(err, 'Gagal melakukan pembagian kelompok acak.'),
-      );
-    } finally {
-      setIsRandomizing(false);
-    }
-  };
 
   const handleMakeTemplate = async (project: ProjectItem) => {
     setOpenMenuProjectId(null);
@@ -645,217 +502,7 @@ export const ProjectPage: React.FC<ProjectPageProps> = ({
             transition={{ duration: 0.36, ease: [0.16, 1, 0.3, 1] }}
             className="max-w-[820px] mx-auto flex flex-col gap-unit-6"
           >
-            {viewMode === 'detail' && activeProject ? (
-              <>
-                <div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setFeedback(null);
-                      setViewMode('list');
-                    }}
-                    className="nb-btn inline-flex items-center gap-unit-2 px-unit-4 py-unit-2 border-[3px] border-light-line dark:border-dark-line rounded bg-light-surface dark:bg-dark-surface font-label text-label-md cursor-pointer"
-                  >
-                    &larr; Kembali ke Daftar Project
-                  </button>
-                </div>
-
-                <div className="flex flex-col gap-unit-2">
-                  <div className="flex flex-wrap items-center gap-unit-3">
-                    <span className="inline-flex px-unit-2 py-unit-1 border-[2px] border-light-line dark:border-dark-line rounded-sm bg-light-surface dark:bg-dark-surface font-mono text-label-sm uppercase">
-                      {activeProject.course?.code ?? 'PROJECT'}
-                    </span>
-                    <span className="font-mono text-mono-sm text-light-muted dark:text-dark-muted uppercase">
-                      {activeProject.course?.name ?? 'Mata Kuliah'} ·{' '}
-                      {groupsData?.totalGroups ?? 0} Kelompok ·{' '}
-                      {(groupsData?.totalAssignedStudents ?? 0) + unassignedStudents.length}{' '}
-                      Mahasiswa
-                    </span>
-                  </div>
-
-                  <h1 className="font-headline text-headline-lg-mobile lg:text-headline-lg text-light-on-surface dark:text-dark-on-surface">
-                    {activeProject.title}
-                  </h1>
-                </div>
-
-                {/* Tab Navigasi Detail Project */}
-                <div className="flex flex-wrap items-center gap-unit-2 pb-unit-4 border-b-[3px] border-light-line dark:border-dark-line">
-                  {(
-                    [
-                      { id: 'assessment', label: 'Assesment Project' },
-                      { id: 'rubric', label: 'Rubrik' },
-                      { id: 'kelompok', label: 'Kelompok' },
-                    ] as const
-                  ).map((tab) => {
-                    const isActive = activeDetailTab === tab.id;
-                    return (
-                      <button
-                        key={tab.id}
-                        type="button"
-                        onClick={() => setActiveDetailTab(tab.id)}
-                        className={`nb-btn px-unit-4 py-unit-2 border-[3px] border-light-line dark:border-dark-line rounded font-label text-label-md cursor-pointer ${
-                          isActive
-                            ? 'bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary'
-                            : 'bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface'
-                        }`}
-                      >
-                        {tab.label}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <AnimatePresence>
-                  {feedback && (
-                    <motion.div
-                      initial={{ opacity: 0, y: -6 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -6 }}
-                      role="alert"
-                      className={`p-unit-4 border-[3px] border-light-line dark:border-dark-line rounded font-body text-body-sm font-bold ${
-                        feedback.type === 'success'
-                          ? 'bg-light-primary-soft dark:bg-dark-primary-soft text-light-on-primary-soft dark:text-dark-on-primary-soft'
-                          : 'bg-red-100 dark:bg-red-950 text-light-danger dark:text-dark-danger'
-                      }`}
-                    >
-                      {feedback.message}
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-
-                {activeDetailTab === 'kelompok' ? (
-                  <section className="nb-shadow-md bg-light-surface dark:bg-dark-surface border-[3px] border-light-line dark:border-dark-line rounded p-unit-6 flex flex-col gap-unit-4">
-                    <div className="flex flex-col md:flex-row md:items-center justify-between gap-unit-4">
-                      <div className="flex flex-col gap-unit-1">
-                        <h2 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
-                          Buat &amp; Kelola Kelompok
-                        </h2>
-                        <p className="font-body text-body-sm text-light-muted dark:text-dark-muted">
-                          {groupsData?.totalGroups ?? 0} kelompok dari{' '}
-                          {(groupsData?.totalAssignedStudents ?? 0) + unassignedStudents.length}{' '}
-                          mahasiswa · {unassignedStudents.length} mahasiswa belum mendapatkan kelompok
-                        </p>
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-unit-2 shrink-0">
-                        <button
-                          type="button"
-                          disabled
-                          title="Pengaturan akses mahasiswa tersedia di US-09"
-                          className="px-unit-4 py-unit-2 border-[3px] border-light-line dark:border-dark-line rounded bg-light-surface dark:bg-dark-surface font-label text-label-md opacity-60 cursor-not-allowed"
-                        >
-                          Access
-                        </button>
-                        <button
-                          type="button"
-                          onClick={openRandomizePopup}
-                          className="nb-btn px-unit-4 py-unit-2 border-[3px] border-light-line dark:border-dark-line rounded bg-light-surface dark:bg-dark-surface hover:bg-light-surface-2 dark:hover:bg-dark-surface-2 font-label text-label-md cursor-pointer"
-                        >
-                          Randomize
-                        </button>
-                        <button
-                          type="button"
-                          disabled
-                          title="Buat slot kelompok manual tersedia di US-09"
-                          className="px-unit-4 py-unit-2 border-[3px] border-light-line dark:border-dark-line rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-md opacity-60 cursor-not-allowed"
-                        >
-                          + Buat Kelompok
-                        </button>
-                      </div>
-                    </div>
-
-                    {unassignedStudents.length > 0 && (
-                      <div className="p-unit-3 border-[3px] border-light-line dark:border-dark-line rounded bg-light-danger dark:bg-dark-danger text-light-on-danger dark:text-dark-on-danger flex flex-col sm:flex-row sm:items-center justify-between gap-unit-3">
-                        <span className="font-body text-body-sm font-bold">
-                          {unassignedStudents.length} mahasiswa belum mendapatkan kelompok:{' '}
-                          {unassignedStudents
-                            .slice(0, 2)
-                            .map((s) => `${s.name} (NIM ${s.identifier})`)
-                            .join(', ')}
-                          {unassignedStudents.length > 2 ? ', ...' : ''}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={openRandomizePopup}
-                          className="nb-btn shrink-0 px-unit-3 py-unit-1 border-[2px] border-light-line dark:border-dark-line rounded bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-mono text-label-sm uppercase cursor-pointer"
-                        >
-                          Bagikan Acak
-                        </button>
-                      </div>
-                    )}
-
-                    {isLoadingGroups ? (
-                      <div className="p-unit-6 text-center font-mono text-mono-sm text-light-muted dark:text-dark-muted">
-                        Memuat daftar kelompok...
-                      </div>
-                    ) : !groupsData || groupsData.groups.length === 0 ? (
-                      <div className="border-[2px] border-dashed border-light-line dark:border-dark-line rounded p-unit-6 text-center flex flex-col items-center gap-unit-3">
-                        <p className="font-body text-body-sm text-light-muted dark:text-dark-muted">
-                          Belum ada kelompok yang dibentuk pada project ini. Klik tombol{' '}
-                          <strong>Randomize</strong> untuk membagi mahasiswa secara otomatis.
-                        </p>
-                      </div>
-                    ) : (
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-unit-4">
-                        {groupsData.groups.map((grp) => {
-                          const isExpanded = expandedGroupId === grp.id;
-                          return (
-                            <div
-                              key={grp.id}
-                              onClick={() =>
-                                setExpandedGroupId((prev) => (prev === grp.id ? null : grp.id))
-                              }
-                              className="nb-shadow-sm bg-light-surface dark:bg-dark-surface-2 border-[3px] border-light-line dark:border-dark-line rounded p-unit-4 flex flex-col gap-unit-3 cursor-pointer"
-                            >
-                              <div className="flex items-center justify-between gap-unit-2">
-                                <h3 className="font-headline text-headline-sm text-light-on-surface dark:text-dark-on-surface">
-                                  {grp.name}
-                                </h3>
-                                <span className="font-mono text-mono-sm text-light-muted dark:text-dark-muted tabular-nums">
-                                  {grp.currentMembers} / {grp.maxMembers} anggota
-                                </span>
-                              </div>
-
-                              {(isExpanded || grp.members.length > 0) && (
-                                <div className="pt-unit-2 border-t-[2px] border-light-line/20 dark:border-dark-line/30 flex flex-col gap-unit-1.5">
-                                  {grp.members.length === 0 ? (
-                                    <span className="font-mono text-mono-sm text-light-muted dark:text-dark-muted">
-                                      Belum ada anggota
-                                    </span>
-                                  ) : (
-                                    grp.members.map((m) => (
-                                      <div
-                                        key={m.membershipId}
-                                        className="flex items-center justify-between gap-unit-2 font-body text-body-sm"
-                                      >
-                                        <span className="truncate text-light-on-surface dark:text-dark-on-surface">
-                                          {m.no}. {m.student.name}{' '}
-                                          <span className="font-mono text-mono-sm text-light-muted dark:text-dark-muted">
-                                            ({m.student.identifier})
-                                          </span>
-                                        </span>
-                                        <span className="shrink-0 px-unit-2 py-unit-1 border-[2px] border-light-line dark:border-dark-line rounded-sm bg-light-primary-soft dark:bg-dark-primary-soft font-mono text-label-sm uppercase">
-                                          {m.jabatan}
-                                        </span>
-                                      </div>
-                                    ))
-                                  )}
-                                </div>
-                              )}
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </section>
-                ) : (
-                  <section className="nb-shadow-md bg-light-surface dark:bg-dark-surface border-[3px] border-light-line dark:border-dark-line rounded p-unit-8 text-center font-body text-body-md text-light-muted dark:text-dark-muted">
-                    Tab <strong>{activeDetailTab === 'assessment' ? 'Assesment Project' : 'Rubrik'}</strong>{' '}
-                    akan tersedia pada pengembangan sprint berikutnya.
-                  </section>
-                )}
-              </>
-            ) : viewMode === 'form' ? (
+            {viewMode === 'form' ? (
               <>
                 <div>
                   <button
@@ -1169,8 +816,7 @@ export const ProjectPage: React.FC<ProjectPageProps> = ({
                       {projects.map((project) => (
                         <article
                           key={project.id}
-                          onClick={() => openProjectDetail(project)}
-                          className="nb-card relative bg-light-surface dark:bg-dark-surface border-[3px] border-light-line dark:border-dark-line rounded p-unit-6 flex flex-col justify-between gap-unit-4 h-full cursor-pointer"
+                          className="nb-card relative bg-light-surface dark:bg-dark-surface border-[3px] border-light-line dark:border-dark-line rounded p-unit-6 flex flex-col justify-between gap-unit-4 h-full"
                         >
                           <div className="flex flex-col gap-unit-3">
                             <div className="flex items-center justify-between gap-unit-2">
@@ -1178,10 +824,7 @@ export const ProjectPage: React.FC<ProjectPageProps> = ({
                                 {project.course?.code ?? 'PROJECT'}
                               </span>
 
-                              <div
-                                className="flex items-center gap-unit-2 relative"
-                                onClick={(e) => e.stopPropagation()}
-                              >
+                              <div className="flex items-center gap-unit-2 relative">
                                 <span className="font-mono text-mono-sm uppercase text-light-muted dark:text-dark-muted">
                                   {project.status}
                                 </span>
@@ -1248,7 +891,7 @@ export const ProjectPage: React.FC<ProjectPageProps> = ({
                               Kode: {project.inviteCode}
                             </span>
                             <span className="font-label text-label-sm text-light-primary-text dark:text-dark-primary-text">
-                              Kelola Kelompok &rarr;
+                              Aktif
                             </span>
                           </div>
                         </article>
@@ -1385,152 +1028,6 @@ export const ProjectPage: React.FC<ProjectPageProps> = ({
                 </button>
               </div>
             </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* Popup Modal US-08: Pembagian Kelompok Acak (RandomizeGroupsDto) */}
-      <AnimatePresence>
-        {showRandomizeModal && activeProject && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
-            className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-unit-4"
-            onClick={() => !isRandomizing && setShowRandomizeModal(false)}
-          >
-            <motion.form
-              initial={{ opacity: 0, scale: 0.96, y: 10 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.96, y: 10 }}
-              transition={{ duration: 0.2 }}
-              onClick={(e) => e.stopPropagation()}
-              onSubmit={handleRandomizeSubmit}
-              className="nb-shadow-md w-full max-w-md bg-light-surface dark:bg-dark-surface border-[3px] border-light-line dark:border-dark-line rounded p-unit-6 flex flex-col gap-unit-4"
-            >
-              <div className="flex items-start justify-between gap-unit-3">
-                <div>
-                  <span className="font-mono text-label-sm uppercase text-light-primary-text dark:text-dark-primary-text">
-                    Pembagian Kelompok Acak
-                  </span>
-                  <h2 className="font-headline text-headline-sm text-light-on-surface dark:text-dark-on-surface mt-unit-1">
-                    Randomize Kelompok
-                  </h2>
-                </div>
-                <button
-                  type="button"
-                  disabled={isRandomizing}
-                  onClick={() => setShowRandomizeModal(false)}
-                  className="nb-btn w-9 h-9 grid place-items-center border-[3px] border-light-line dark:border-dark-line rounded bg-light-surface-2 dark:bg-dark-surface-2 font-headline text-label-md cursor-pointer disabled:opacity-60"
-                  aria-label="Tutup popup"
-                >
-                  ×
-                </button>
-              </div>
-
-              <p className="font-body text-body-sm text-light-muted dark:text-dark-muted">
-                Sistem akan mengacak seluruh mahasiswa aktif kelas ke kelompok secara merata (selisih maksimal 1 anggota). Isi minimal salah satu antara Jumlah Kelompok atau Batas Anggota.
-              </p>
-
-              {randomizeError && (
-                <div
-                  role="alert"
-                  className="p-unit-3 border-[3px] border-light-line dark:border-dark-line rounded bg-red-100 dark:bg-red-950 text-light-danger dark:text-dark-danger font-body text-body-sm font-bold"
-                >
-                  {randomizeError}
-                </div>
-              )}
-
-              <div className="flex flex-col gap-unit-3">
-                <div className="flex flex-col gap-unit-1">
-                  <label
-                    htmlFor="randomize-classroom"
-                    className="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface"
-                  >
-                    Kelas
-                  </label>
-                  <select
-                    id="randomize-classroom"
-                    value={randomizeClassRoomId}
-                    onChange={(e) => setRandomizeClassRoomId(e.target.value)}
-                    className="w-full min-h-11 px-unit-3 py-unit-2 border-[3px] border-light-line dark:border-dark-line rounded bg-light-surface-2 dark:bg-dark-surface-2 font-body text-body-sm focus:outline-none focus:border-light-primary dark:focus:border-dark-primary"
-                  >
-                    {classRooms.length === 0 ? (
-                      <option value="">Belum ada kelas tersedia</option>
-                    ) : (
-                      classRooms.map((cls) => (
-                        <option key={cls.id} value={cls.id}>
-                          {cls.name} ({cls.classCode})
-                        </option>
-                      ))
-                    )}
-                  </select>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-unit-3">
-                  <div className="flex flex-col gap-unit-1">
-                    <label
-                      htmlFor="randomize-group-count"
-                      className="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface"
-                    >
-                      Jumlah Kelompok
-                    </label>
-                    <input
-                      id="randomize-group-count"
-                      type="number"
-                      min={1}
-                      value={randomizeGroupCount}
-                      onChange={(e) => {
-                        setRandomizeGroupCount(e.target.value);
-                        if (randomizeError) setRandomizeError('');
-                      }}
-                      placeholder="Mis. 4"
-                      className="w-full min-h-11 px-unit-3 py-unit-2 border-[3px] border-light-line dark:border-dark-line rounded bg-light-surface-2 dark:bg-dark-surface-2 font-mono text-mono-md focus:outline-none focus:border-light-primary dark:focus:border-dark-primary"
-                    />
-                  </div>
-
-                  <div className="flex flex-col gap-unit-1">
-                    <label
-                      htmlFor="randomize-max-members"
-                      className="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface"
-                    >
-                      Batas Anggota
-                    </label>
-                    <input
-                      id="randomize-max-members"
-                      type="number"
-                      min={1}
-                      value={randomizeMaxMembers}
-                      onChange={(e) => {
-                        setRandomizeMaxMembers(e.target.value);
-                        if (randomizeError) setRandomizeError('');
-                      }}
-                      placeholder="Mis. 5"
-                      className="w-full min-h-11 px-unit-3 py-unit-2 border-[3px] border-light-line dark:border-dark-line rounded bg-light-surface-2 dark:bg-dark-surface-2 font-mono text-mono-md focus:outline-none focus:border-light-primary dark:focus:border-dark-primary"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-end gap-unit-2 pt-unit-2 border-t-[2px] border-light-line/20 dark:border-dark-line/40">
-                <button
-                  type="button"
-                  disabled={isRandomizing}
-                  onClick={() => setShowRandomizeModal(false)}
-                  className="nb-btn min-h-10 px-unit-4 py-unit-2 border-[3px] border-light-line dark:border-dark-line rounded bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-label text-label-md cursor-pointer disabled:opacity-60"
-                >
-                  Batal
-                </button>
-                <button
-                  type="submit"
-                  disabled={isRandomizing}
-                  className="nb-btn min-h-10 px-unit-6 py-unit-2 border-[3px] border-light-line dark:border-dark-line rounded bg-light-primary dark:bg-dark-primary hover:bg-light-primary-hover dark:hover:bg-dark-primary-hover text-light-on-primary dark:text-dark-on-primary font-label text-label-md cursor-pointer disabled:opacity-60"
-                >
-                  {isRandomizing ? 'Mengacak...' : 'Bagi Kelompok Acak'}
-                </button>
-              </div>
-            </motion.form>
           </motion.div>
         )}
       </AnimatePresence>

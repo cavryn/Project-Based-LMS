@@ -19,6 +19,7 @@ import { User } from '../users/entities/user.entity.js';
 import { CreateProjectDto } from './dto/create-project.dto.js';
 import { CreateProjectFromTemplateDto } from './dto/create-project-from-template.dto.js';
 import { UpdateProjectDto } from './dto/update-project.dto.js';
+import { SaveProjectAsTemplateDto } from './dto/save-project-as-template.dto.js';
 
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
@@ -571,6 +572,91 @@ export class ProjectsService {
           : null,
         updatedAt: project.updatedAt,
       },
+    };
+  }
+
+  // =========================================================================
+  // SIMPAN PROJECT YANG SUDAH ADA SEBAGAI TEMPLATE (MENU TITIK TIGA DI CARD)
+  // =========================================================================
+
+  async saveProjectAsTemplate(
+    projectId: string,
+    lecturerId: string,
+    dto?: SaveProjectAsTemplateDto,
+  ) {
+    const project = await this.em.findOne(
+      Project,
+      { id: projectId },
+      { populate: ['lecturer', 'course'] },
+    );
+
+    if (!project) {
+      throw new NotFoundException('Project tidak ditemukan');
+    }
+
+    if (project.lecturer.id !== lecturerId) {
+      throw new ForbiddenException(
+        'Hanya dosen pembuat yang dapat menyimpan project ini sebagai template',
+      );
+    }
+
+    const templateName = dto?.name?.trim() || `Template - ${project.title}`;
+    if (templateName.length > 150) {
+      throw new BadRequestException('Nama template maksimal 150 karakter');
+    }
+
+    const templateDescription =
+      dto?.description !== undefined
+        ? dto.description.trim() || undefined
+        : project.description;
+
+    const template = this.em.create(ProjectTemplate, {
+      lecturer: project.lecturer,
+      course: project.course,
+      sourceProject: project,
+      name: templateName,
+      description: templateDescription,
+      config: structuredClone(this.normalizeConfig(project.config)),
+    });
+
+    await this.em.persistAndFlush(template);
+
+    return {
+      message: 'Project berhasil disimpan sebagai template',
+      template: {
+        id: template.id,
+        name: template.name,
+        description: template.description ?? null,
+        courseId: project.course.id,
+        sourceProjectId: project.id,
+        config: template.config,
+        createdAt: template.createdAt,
+      },
+    };
+  }
+
+  async deleteProject(projectId: string, lecturerId: string) {
+    const project = await this.em.findOne(
+      Project,
+      { id: projectId },
+      { populate: ['lecturer'] },
+    );
+
+    if (!project) {
+      throw new NotFoundException('Project tidak ditemukan');
+    }
+
+    if (project.lecturer.id !== lecturerId) {
+      throw new ForbiddenException(
+        'Hanya dosen pembuat yang dapat menghapus project ini',
+      );
+    }
+
+    await this.em.removeAndFlush(project);
+
+    return {
+      message: 'Project berhasil dihapus',
+      id: projectId,
     };
   }
 }
