@@ -25,6 +25,8 @@ import { CreateGroupSlotsDto } from './dto/create-group-slots.dto.js';
 import { SetStudentGroupAccessDto } from './dto/set-student-group-access.dto.js';
 import { JoinGroupDto } from './dto/join-group.dto.js';
 import { UpdateGroupMemberDto } from './dto/update-group-member.dto.js';
+import { AddGroupDto } from './dto/add-group.dto.js';
+import { UpdateGroupDto } from './dto/update-group.dto.js';
 
 @Injectable()
 export class GroupsService {
@@ -691,6 +693,249 @@ export class GroupsService {
       return {
         message: 'Kelompok berhasil dihapus',
         id: groupId,
+      };
+    });
+  }
+
+  // =========================================================================
+  // US-10: TAMBAH 1 TABEL KELOMPOK, UBAH KUOTA/NAMA, & MAHASISWA KELUAR/PINDAH
+  // =========================================================================
+
+  async addGroup(projectId: string, lecturerId: string, dto?: AddGroupDto) {
+    const project = await this.em.findOne(
+      Project,
+      { id: projectId },
+      { populate: ['lecturer', 'classRoom'] },
+    );
+
+    if (!project) {
+      throw new NotFoundException('Project tidak ditemukan');
+    }
+
+    if (project.lecturer.id !== lecturerId) {
+      throw new ForbiddenException(
+        'Hanya dosen pembuat project yang dapat menambahkan kelompok',
+      );
+    }
+
+    if (
+      dto?.maxMembers !== undefined &&
+      (!Number.isInteger(dto.maxMembers) || dto.maxMembers < 1)
+    ) {
+      throw new BadRequestException(
+        'Kuota maksimal anggota (maxMembers) harus bilangan bulat minimal 1',
+      );
+    }
+
+    const existingGroups = await this.em.find(
+      Group,
+      { project: project.id },
+      { orderBy: { createdAt: 'ASC' } },
+    );
+
+    let groupName: string;
+    if (dto?.name?.trim()) {
+      groupName = dto.name.trim();
+      if (groupName.length > 100) {
+        throw new BadRequestException('Nama kelompok maksimal 100 karakter');
+      }
+      const duplicate = existingGroups.some(
+        (g) => g.name.toLowerCase() === groupName.toLowerCase(),
+      );
+      if (duplicate) {
+        throw new ConflictException(
+          `Kelompok dengan nama "${groupName}" sudah ada pada project ini`,
+        );
+      }
+    } else {
+      const existingNames = new Set(
+        existingGroups.map((g) => g.name.toLowerCase()),
+      );
+      let nextNum = existingGroups.length + 1;
+      while (existingNames.has(`kelompok ${nextNum}`)) {
+        nextNum++;
+      }
+      groupName = `Kelompok ${nextNum}`;
+    }
+
+    const defaultMaxMembers =
+      existingGroups.length > 0
+        ? existingGroups[existingGroups.length - 1].maxMembers
+        : 5;
+    const maxMembers = dto?.maxMembers ?? defaultMaxMembers;
+
+    if (!project.classRoom && dto?.classRoomId?.trim()) {
+      const classRoom = await this.em.findOne(
+        ClassRoom,
+        { id: dto.classRoomId.trim() },
+        { populate: ['lecturer'] },
+      );
+      if (!classRoom) {
+        throw new NotFoundException('Kelas tidak ditemukan');
+      }
+      if (classRoom.lecturer.id !== lecturerId) {
+        throw new ForbiddenException(
+          'Anda bukan dosen pengampu pada kelas tersebut',
+        );
+      }
+      project.classRoom = classRoom;
+    }
+
+    const group = this.em.create(Group, {
+      project,
+      name: groupName,
+      maxMembers,
+    });
+
+    await this.em.persistAndFlush(group);
+
+    return {
+      message: `${group.name} berhasil ditambahkan`,
+      group: {
+        id: group.id,
+        name: group.name,
+        maxMembers: group.maxMembers,
+        currentMembers: 0,
+        remainingSlots: group.maxMembers,
+        isFull: false,
+        members: [],
+      },
+    };
+  }
+
+  async updateGroup(
+    groupId: string,
+    lecturerId: string,
+    dto: UpdateGroupDto,
+  ) {
+    const group = await this.em.findOne(
+      Group,
+      { id: groupId },
+      { populate: ['project', 'project.lecturer'] },
+    );
+
+    if (!group) {
+      throw new NotFoundException('Kelompok tidak ditemukan');
+    }
+
+    if (group.project.lecturer.id !== lecturerId) {
+      throw new ForbiddenException(
+        'Hanya dosen pembuat project yang dapat mengubah pengaturan kelompok ini',
+      );
+    }
+
+    const currentMembers = await this.em.count(GroupMember, {
+      group: group.id,
+    });
+
+    if (dto.name !== undefined) {
+      const trimmedName = dto.name.trim();
+      if (!trimmedName) {
+        throw new BadRequestException('Nama kelompok tidak boleh kosong');
+      }
+      if (trimmedName.length > 100) {
+        throw new BadRequestException('Nama kelompok maksimal 100 karakter');
+      }
+      const duplicate = await this.em.findOne(Group, {
+        project: group.project.id,
+        name: trimmedName,
+        id: { $ne: group.id },
+      });
+      if (duplicate) {
+        throw new ConflictException(
+          `Kelompok dengan nama "${trimmedName}" sudah ada pada project ini`,
+        );
+      }
+      group.name = trimmedName;
+    }
+
+    if (dto.maxMembers !== undefined) {
+      if (!Number.isInteger(dto.maxMembers) || dto.maxMembers < 1) {
+        throw new BadRequestException(
+          'Kuota maksimal anggota (maxMembers) harus bilangan bulat minimal 1',
+        );
+      }
+      if (dto.maxMembers < currentMembers) {
+        throw new BadRequestException(
+          `Kuota maksimal (${dto.maxMembers}) tidak boleh lebih kecil dari jumlah anggota saat ini (${currentMembers})`,
+        );
+      }
+      group.maxMembers = dto.maxMembers;
+    }
+
+    await this.em.flush();
+
+    return {
+      message: 'Pengaturan kelompok berhasil diperbarui',
+      group: {
+        id: group.id,
+        name: group.name,
+        maxMembers: group.maxMembers,
+        currentMembers,
+        remainingSlots: Math.max(0, group.maxMembers - currentMembers),
+        isFull: currentMembers >= group.maxMembers,
+      },
+    };
+  }
+
+  async leaveGroup(groupId: string, studentId: string) {
+    return this.em.transactional(async (txEm) => {
+      const group = await txEm.findOne(
+        Group,
+        { id: groupId },
+        { lockMode: LockMode.PESSIMISTIC_WRITE },
+      );
+
+      if (!group) {
+        throw new NotFoundException('Kelompok tidak ditemukan');
+      }
+
+      const project = await txEm.findOneOrFail(Project, {
+        id: group.project.id,
+      });
+
+      if (!this.isStudentGroupEditAllowed(project)) {
+        throw new ForbiddenException(
+          'Dosen belum memberikan izin akses edit Buat Kelompok pada project ini',
+        );
+      }
+
+      const member = await txEm.findOne(GroupMember, {
+        group: group.id,
+        student: studentId,
+      });
+
+      if (!member) {
+        throw new NotFoundException('Anda tidak terdaftar di kelompok ini');
+      }
+
+      const wasLeader = member.jabatan === GroupMemberRole.KETUA;
+      await txEm.nativeDelete(GroupMember, { id: member.id });
+
+      if (wasLeader) {
+        const nextMember = await txEm.findOne(
+          GroupMember,
+          { group: group.id },
+          { orderBy: { joinedAt: 'ASC' } },
+        );
+        if (nextMember) {
+          nextMember.jabatan = GroupMemberRole.KETUA;
+          await txEm.flush();
+        }
+      }
+
+      const newCount = await txEm.count(GroupMember, { group: group.id });
+
+      return {
+        message: `Berhasil keluar dari ${group.name}`,
+        group: {
+          id: group.id,
+          name: group.name,
+          maxMembers: group.maxMembers,
+          currentMembers: newCount,
+          remainingSlots: Math.max(0, group.maxMembers - newCount),
+          isFull: newCount >= group.maxMembers,
+        },
       };
     });
   }

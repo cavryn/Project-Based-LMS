@@ -67,6 +67,12 @@ export class ProjectsController {
     );
   }
 
+  @Get('enrolled')
+  @Roles(UserRole.MAHASISWA)
+  getStudentEnrolledProjects(@Request() req: AuthRequest) {
+    return this.projectsService.getStudentEnrolledProjects(req.user.sub);
+  }
+
   @Post()
   @Roles(UserRole.DOSEN)
   @HttpCode(HttpStatus.CREATED)
@@ -75,15 +81,17 @@ export class ProjectsController {
   }
 
   @Get()
-  @Roles(UserRole.DOSEN)
-  getLecturerProjects(@Request() req: AuthRequest) {
-    return this.projectsService.getLecturerProjects(req.user.sub);
+  getProjectsByRole(@Request() req: AuthRequest) {
+    return this.projectsService.getProjectsByRole(req.user.sub, req.user.role);
   }
 
   @Get(':id')
-  @Roles(UserRole.DOSEN)
   getProjectById(@Param('id') id: string, @Request() req: AuthRequest) {
-    return this.projectsService.getProjectById(id, req.user.sub);
+    return this.projectsService.getProjectById(
+      id,
+      req.user.sub,
+      req.user.role,
+    );
   }
 
   @Post(':id/save-as-template')
