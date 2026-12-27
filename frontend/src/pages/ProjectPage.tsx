@@ -21,6 +21,7 @@ import {
 
 interface ProjectPageProps {
   onNavigate: (page: string) => void;
+  onLogout?: () => void;
   theme: 'light' | 'dark';
   onToggleTheme: () => void;
   activeRole?: 'dosen' | 'mahasiswa';
@@ -32,6 +33,7 @@ type DetailTab = 'assessment' | 'rubric' | 'kelompok';
 
 export const ProjectPage: React.FC<ProjectPageProps> = ({
   onNavigate,
+  onLogout,
   theme,
   onToggleTheme,
   activeRole = 'dosen',
@@ -41,6 +43,7 @@ export const ProjectPage: React.FC<ProjectPageProps> = ({
 
   const [courseMenuOpen, setCourseMenuOpen] = useState(true);
   const [courses, setCourses] = useState<CourseItem[]>([]);
+  const [enrolledClasses, setEnrolledClasses] = useState<ClassRoomItem[]>([]);
   const [projects, setProjects] = useState<ProjectItem[]>([]);
   const [templates, setTemplates] = useState<ProjectTemplateItem[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -234,8 +237,182 @@ export const ProjectPage: React.FC<ProjectPageProps> = ({
   >({});
   const [groupTableError, setGroupTableError] = useState('');
   const [isSavingGroupTable, setIsSavingGroupTable] = useState(false);
+  const [activeEmptyRowIndex, setActiveEmptyRowIndex] = useState<number | null>(null);
+  const [openMenuGroupId, setOpenMenuGroupId] = useState<string | null>(null);
+  const [editingGroup, setEditingGroup] = useState<GroupItem | null>(null);
+  const [editGroupName, setEditGroupName] = useState('');
+  const [editGroupError, setEditGroupError] = useState('');
+  const [isSavingGroupName, setIsSavingGroupName] = useState(false);
   const [confirmDeleteGroup, setConfirmDeleteGroup] = useState<GroupItem | null>(null);
   const [isDeletingGroup, setIsDeletingGroup] = useState(false);
+  const [pendingRemovedMembers, setPendingRemovedMembers] = useState<
+    Array<{ membershipId: string; isSelf: boolean; studentName: string }>
+  >([]);
+  const [confirmMemberExit, setConfirmMemberExit] = useState<{
+    mode: 'leave' | 'table-remove';
+    groupId: string;
+    groupName: string;
+    membershipId?: string;
+    studentName?: string;
+  } | null>(null);
+  const [isProcessingMemberExit, setIsProcessingMemberExit] = useState(false);
+
+  const executeMemberExitAction = async () => {
+    if (!confirmMemberExit) return;
+    setIsProcessingMemberExit(true);
+    try {
+      if (confirmMemberExit.mode === 'leave') {
+        await handleLeaveGroup(confirmMemberExit.groupId, confirmMemberExit.groupName);
+      } else if (confirmMemberExit.membershipId) {
+        const targetId = confirmMemberExit.membershipId;
+        const targetName = confirmMemberExit.studentName || 'anggota';
+        setPendingRemovedMembers((prev) => [
+          ...prev,
+          { membershipId: targetId, isSelf: !isDosen, studentName: targetName },
+        ]);
+        setSelectedGroupModal((prev) =>
+          prev
+            ? {
+                ...prev,
+                currentMembers: Math.max(0, prev.currentMembers - 1),
+                remainingSlots: prev.remainingSlots + 1,
+                isFull: false,
+                members: prev.members.filter((m) => m.membershipId !== targetId),
+              }
+            : null,
+        );
+      }
+    } finally {
+      setIsProcessingMemberExit(false);
+      setConfirmMemberExit(null);
+    }
+  };
+
+  const handleSaveGroupName = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingGroup) return;
+    const trimmed = editGroupName.trim();
+    if (!trimmed) {
+      setEditGroupError('Nama kelompok wajib diisi.');
+      return;
+    }
+
+    setIsSavingGroupName(true);
+    setEditGroupError('');
+    try {
+      await groupsApi.updateGroup(editingGroup.id, { name: trimmed });
+      setEditingGroup(null);
+      setFeedback({
+        type: 'success',
+        message: `Nama kelompok berhasil diubah menjadi "${trimmed}".`,
+      });
+      if (activeProject) {
+        await loadProjectGroupsAndMembers(activeProject);
+      }
+    } catch (err) {
+      const msg = getApiErrorMessage(err, 'Gagal mengubah nama kelompok.');
+      if (msg.toLowerCase().includes('cannot patch') || msg.toLowerCase().includes('not found')) {
+        setGroupsData((prev) =>
+          prev
+            ? {
+                ...prev,
+                groups: prev.groups.map((g) =>
+                  g.id === editingGroup.id ? { ...g, name: trimmed } : g,
+                ),
+              }
+            : prev,
+        );
+        setEditingGroup(null);
+        setFeedback({
+          type: 'success',
+          message: `Nama kelompok diubah menjadi "${trimmed}" (endpoint PATCH /api/groups/:groupId belum tersedia di backend).`,
+        });
+      } else {
+        setEditGroupError(msg);
+      }
+    } finally {
+      setIsSavingGroupName(false);
+    }
+  };
+
+  const handleLeaveGroup = async (groupId: string, groupName: string) => {
+    setStudentFeedback(null);
+    try {
+      const res = await groupsApi.leaveGroup(groupId);
+      setStudentFeedback({
+        type: 'success',
+        message: res.message || `Berhasil keluar dari ${groupName}.`,
+      });
+      if (studentProjectId) {
+        await loadStudentGroups(studentProjectId);
+      }
+    } catch (err) {
+      setStudentFeedback({
+        type: 'error',
+        message: getApiErrorMessage(err, `Gagal keluar dari ${groupName}.`),
+      });
+    }
+  };
+
+  const handleRemoveGroupMember = async (membershipId: string, studentName: string) => {
+    if (!selectedGroupModal) return;
+    setGroupTableError('');
+    try {
+      await groupsApi.deleteGroupMember(membershipId);
+      setSelectedGroupModal((prev) =>
+        prev
+          ? {
+              ...prev,
+              currentMembers: Math.max(0, prev.currentMembers - 1),
+              remainingSlots: prev.remainingSlots + 1,
+              isFull: false,
+              members: prev.members.filter((m) => m.membershipId !== membershipId),
+            }
+          : null,
+      );
+      if (isDosen && activeProject) {
+        await loadProjectGroupsAndMembers(activeProject);
+      } else if (studentProjectId) {
+        await loadStudentGroups(studentProjectId);
+      }
+    } catch (err) {
+      const msg = getApiErrorMessage(err, `Gagal menghapus ${studentName} dari kelompok.`);
+      if (msg.toLowerCase().includes('cannot delete') || msg.toLowerCase().includes('not found')) {
+        setSelectedGroupModal((prev) =>
+          prev
+            ? {
+                ...prev,
+                currentMembers: Math.max(0, prev.currentMembers - 1),
+                remainingSlots: prev.remainingSlots + 1,
+                isFull: false,
+                members: prev.members.filter((m) => m.membershipId !== membershipId),
+              }
+            : null,
+        );
+        setGroupsData((prev) =>
+          prev
+            ? {
+                ...prev,
+                totalAssignedStudents: Math.max(0, prev.totalAssignedStudents - 1),
+                groups: prev.groups.map((g) =>
+                  g.id === selectedGroupModal.id
+                    ? {
+                        ...g,
+                        currentMembers: Math.max(0, g.currentMembers - 1),
+                        remainingSlots: g.remainingSlots + 1,
+                        isFull: false,
+                        members: g.members.filter((m) => m.membershipId !== membershipId),
+                      }
+                    : g,
+                ),
+              }
+            : prev,
+        );
+      } else {
+        setGroupTableError(msg);
+      }
+    }
+  };
 
   const confirmDeleteGroupAction = async () => {
     if (!confirmDeleteGroup) return;
@@ -287,6 +464,8 @@ export const ProjectPage: React.FC<ProjectPageProps> = ({
       };
     });
     setMemberDrafts(drafts);
+    setPendingRemovedMembers([]);
+    setActiveEmptyRowIndex(null);
     setGroupTableError('');
     setSelectedGroupModal(grp);
   };
@@ -298,6 +477,13 @@ export const ProjectPage: React.FC<ProjectPageProps> = ({
     setIsSavingGroupTable(true);
     setGroupTableError('');
     try {
+      for (const removed of pendingRemovedMembers) {
+        if (removed.isSelf) {
+          await groupsApi.leaveGroup(selectedGroupModal.id);
+        } else {
+          await handleRemoveGroupMember(removed.membershipId, removed.studentName);
+        }
+      }
       for (const m of selectedGroupModal.members) {
         const draft = memberDrafts[m.membershipId] ?? {
           jabatan: m.jabatan,
@@ -317,7 +503,15 @@ export const ProjectPage: React.FC<ProjectPageProps> = ({
         }
       }
 
-      if (selectedGroupModal.members.length > 0) {
+      const myMembership = !isDosen
+        ? studentGroupsData?.groups
+            .flatMap((g) => g.members.map((m) => ({ ...m, groupId: g.id })))
+            .find((m) => m.student.id === savedUser?.id)
+        : undefined;
+      const isMemberOfSelectedGroup =
+        selectedGroupModal.members.some((m) => m.student.id === savedUser?.id);
+
+      if (selectedGroupModal.members.length > 0 && (isDosen || isMemberOfSelectedGroup)) {
         await Promise.all(
           selectedGroupModal.members.map((m) => {
             const draft = memberDrafts[m.membershipId] ?? {
@@ -336,25 +530,117 @@ export const ProjectPage: React.FC<ProjectPageProps> = ({
         );
       }
 
+      if (isDosen) {
+        const groupEmptyDrafts = emptySlotDrafts[selectedGroupModal.id] ?? {};
+        const filledEntries = Object.entries(groupEmptyDrafts).filter(
+          ([, s]) => s.nama.trim() || s.nim.trim() || s.peran.trim(),
+        );
+
+        const toAdd: Array<{
+          studentId: string;
+          jabatan: 'ketua' | 'anggota';
+          peran?: string;
+          rowIdx: number;
+        }> = [];
+
+        for (const [idxStr, slot] of filledEntries) {
+          const rowNum = Number(idxStr) + 1;
+          const namaTrim = slot.nama.trim();
+          const nimTrim = slot.nim.trim();
+
+          if (!namaTrim || !nimTrim) {
+            setGroupTableError(
+              `Baris ${rowNum}: Lengkapi Nama dan NIM mahasiswa yang belum mendapatkan kelompok.`,
+            );
+            setIsSavingGroupTable(false);
+            return;
+          }
+
+          const matched = unassignedStudents.find(
+            (u) =>
+              u.identifier.toLowerCase() === nimTrim.toLowerCase() &&
+              u.name.toLowerCase() === namaTrim.toLowerCase(),
+          );
+          if (!matched) {
+            setGroupTableError(
+              `Baris ${rowNum}: Mahasiswa "${namaTrim}" (${nimTrim}) tidak ditemukan di daftar mahasiswa kelas yang belum memiliki kelompok.`,
+            );
+            setIsSavingGroupTable(false);
+            return;
+          }
+
+          const jab = slot.jabatan.trim().toLowerCase();
+          toAdd.push({
+            studentId: matched.id,
+            jabatan: jab === 'ketua' ? 'ketua' : 'anggota',
+            peran: slot.peran.trim() || undefined,
+            rowIdx: Number(idxStr),
+          });
+        }
+
+        for (const item of toAdd) {
+          try {
+            await groupsApi.addGroupMember(selectedGroupModal.id, {
+              studentId: item.studentId,
+              jabatan: item.jabatan,
+              peran: item.peran,
+            });
+          } catch (addErr) {
+            const msg = getApiErrorMessage(addErr, 'Gagal menambahkan mahasiswa ke kelompok.');
+            if (msg.toLowerCase().includes('cannot post') || msg.toLowerCase().includes('not found')) {
+              setGroupTableError(
+                'Endpoint backend untuk menambah anggota kelompok secara manual (POST /api/groups/:groupId/members) belum tersedia.',
+              );
+              setIsSavingGroupTable(false);
+              return;
+            }
+            throw addErr;
+          }
+        }
+
+        if (toAdd.length > 0) {
+          setEmptySlotDrafts((prev) => {
+            const next = { ...prev };
+            delete next[selectedGroupModal.id];
+            return next;
+          });
+        }
+      } else if (!isDosen && !myMembership && studentGroupsData?.allowStudentGroupEdit) {
+        const groupEmptyDrafts = emptySlotDrafts[selectedGroupModal.id] ?? {};
+        const firstFilledSlot = Object.values(groupEmptyDrafts).find(
+          (s) => s.nama.trim() || s.nim.trim() || s.peran.trim(),
+        );
+        const joinRes = await groupsApi.joinGroupSlot(selectedGroupModal.id, {
+          peran: firstFilledSlot?.peran?.trim() || undefined,
+        });
+        const requestedJabatan = firstFilledSlot?.jabatan?.trim().toLowerCase();
+        if (
+          joinRes.membershipId &&
+          (requestedJabatan === 'ketua' || requestedJabatan === 'anggota')
+        ) {
+          await groupsApi
+            .updateGroupMember(joinRes.membershipId, {
+              jabatan: requestedJabatan,
+              peran: firstFilledSlot?.peran?.trim() || undefined,
+            })
+            .catch(() => undefined);
+        }
+      }
+
       const savedGroupName = selectedGroupModal.name;
-      const hasMembers = selectedGroupModal.members.length > 0;
       setSelectedGroupModal(null);
       if (isDosen && activeProject) {
         setFeedback({
           type: 'success',
-          message: hasMembers
-            ? `Data anggota ${savedGroupName} berhasil disimpan.`
-            : `Catatan slot ${savedGroupName} disimpan sementara (anggota akan tersimpan ke database setelah mahasiswa bergabung atau di-Randomize).`,
+          message: `Data anggota ${savedGroupName} berhasil disimpan.`,
         });
-        if (hasMembers) await loadProjectGroupsAndMembers(activeProject);
+        await loadProjectGroupsAndMembers(activeProject);
       } else if (studentProjectId) {
         setStudentFeedback({
           type: 'success',
-          message: hasMembers
-            ? `Data anggota ${savedGroupName} berhasil disimpan.`
-            : `Catatan slot ${savedGroupName} disimpan sementara.`,
+          message: `Data anggota ${savedGroupName} berhasil disimpan.`,
         });
-        if (hasMembers) await loadStudentGroups(studentProjectId);
+        await loadStudentGroups(studentProjectId);
       }
     } catch (err) {
       setGroupTableError(
@@ -630,9 +916,34 @@ export const ProjectPage: React.FC<ProjectPageProps> = ({
   };
 
   const loadData = useCallback(async () => {
-    if (!isDosen) return;
     const token = localStorage.getItem(TOKEN_STORAGE_KEY);
     if (!token) return;
+
+    if (!isDosen) {
+      setIsLoading(true);
+      try {
+        const [enrolledRes, projectList] = await Promise.all([
+          coursesApi.getEnrolledClasses().catch(() => ({ classes: [] as ClassRoomItem[] })),
+          projectsApi.getProjects().catch(() => [] as ProjectItem[]),
+        ]);
+        setEnrolledClasses(Array.isArray(enrolledRes.classes) ? enrolledRes.classes : []);
+        setProjects(Array.isArray(projectList) ? projectList : []);
+
+        try {
+          const directProjectId = localStorage.getItem('pbl-open-student-project-detail');
+          if (directProjectId) {
+            localStorage.removeItem('pbl-open-student-project-detail');
+            setStudentProjectId(directProjectId);
+            setViewMode('detail');
+          }
+        } catch {
+          // ignore
+        }
+      } finally {
+        setIsLoading(false);
+      }
+      return;
+    }
 
     setIsLoading(true);
     try {
@@ -649,10 +960,26 @@ export const ProjectPage: React.FC<ProjectPageProps> = ({
       if (courseList.length > 0 && !courseId) {
         setCourseId(courseList[0].id);
       }
+
+      try {
+        const directLecturerProjectId = localStorage.getItem('pbl-open-lecturer-project-detail');
+        if (directLecturerProjectId) {
+          localStorage.removeItem('pbl-open-lecturer-project-detail');
+          const targetProject = projectList.find((p) => p.id === directLecturerProjectId);
+          if (targetProject) {
+            setActiveProject(targetProject);
+            setActiveDetailTab('kelompok');
+            setViewMode('detail');
+            loadProjectGroupsAndMembers(targetProject);
+          }
+        }
+      } catch {
+        // ignore
+      }
     } finally {
       setIsLoading(false);
     }
-  }, [courseId]);
+  }, [courseId, isDosen, loadProjectGroupsAndMembers]);
 
   useEffect(() => {
     loadData();
@@ -905,7 +1232,7 @@ export const ProjectPage: React.FC<ProjectPageProps> = ({
               {isDosen ? 'Menu Dosen' : 'Menu Mahasiswa'}
             </span>
 
-            <nav aria-label="Menu navigasi dosen" className="flex flex-col gap-unit-2">
+            <nav aria-label="Menu navigasi" className="flex flex-col gap-unit-2">
               <button
                 type="button"
                 onClick={() => onNavigate('dashboard')}
@@ -917,6 +1244,25 @@ export const ProjectPage: React.FC<ProjectPageProps> = ({
                 </svg>
                 <span>Dashboard</span>
               </button>
+
+              {!isDosen && (
+                <button
+                  type="button"
+                  onClick={() => onNavigate('dashboard')}
+                  className="flex items-center justify-between gap-unit-2 px-unit-3 py-unit-2 rounded font-label text-label-md text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface/60 dark:hover:bg-dark-surface/60 bg-transparent border-none cursor-pointer text-left"
+                >
+                  <span className="flex items-center gap-unit-3">
+                    <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="square" aria-hidden="true">
+                      <rect x="4" y="4" width="16" height="16" rx="2" />
+                      <path d="M9 12l2 2 4-4" />
+                    </svg>
+                    <span>To-Do</span>
+                  </span>
+                  <span className="px-unit-2 py-0.5 border-[2px] border-light-line dark:border-dark-line rounded-xs bg-warn text-on-warn font-mono text-mono-sm">
+                    1
+                  </span>
+                </button>
+              )}
 
               <div className="flex flex-col gap-unit-1">
                 <button
@@ -945,20 +1291,37 @@ export const ProjectPage: React.FC<ProjectPageProps> = ({
                 </button>
 
                 {courseMenuOpen && (
-                  <div className="pl-unit-6 pr-unit-2 py-unit-1 flex flex-col gap-unit-2">
-                    {courses.length === 0 ? (
-                      <span className="font-body text-body-sm text-light-on-surface/80 dark:text-dark-muted">
+                  <div className="pl-unit-4 flex flex-col gap-unit-1">
+                    {isDosen ? (
+                      courses.length === 0 ? (
+                        <span className="px-unit-3 py-unit-2 font-body text-body-sm text-light-on-surface/80 dark:text-dark-muted">
+                          Belum ada kelas
+                        </span>
+                      ) : (
+                        courses.map((course) => (
+                          <button
+                            key={course.id}
+                            type="button"
+                            onClick={() => onNavigate('people')}
+                            className="flex items-center px-unit-3 py-unit-2 border-[2px] border-transparent hover:border-light-line dark:hover:border-dark-line rounded-sm text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-2 dark:hover:bg-dark-surface-2 font-body text-body-sm text-left bg-transparent cursor-pointer"
+                          >
+                            <span className="truncate">{course.name}</span>
+                          </button>
+                        ))
+                      )
+                    ) : enrolledClasses.length === 0 ? (
+                      <span className="px-unit-3 py-unit-2 font-body text-body-sm text-light-on-surface/80 dark:text-dark-muted">
                         Belum ada kelas
                       </span>
                     ) : (
-                      courses.map((course) => (
+                      enrolledClasses.map((cls) => (
                         <button
-                          key={course.id}
+                          key={cls.id}
                           type="button"
                           onClick={() => onNavigate('people')}
-                          className="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface truncate text-left bg-transparent border-none p-0 cursor-pointer hover:underline"
+                          className="flex items-center px-unit-3 py-unit-2 border-[2px] border-transparent hover:border-light-line dark:hover:border-dark-line rounded-sm text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-2 dark:hover:bg-dark-surface-2 font-body text-body-sm text-left bg-transparent cursor-pointer"
                         >
-                          {course.name}
+                          <span className="truncate">{cls.course?.name ?? cls.name}</span>
                         </button>
                       ))
                     )}
@@ -980,8 +1343,29 @@ export const ProjectPage: React.FC<ProjectPageProps> = ({
             </nav>
           </div>
 
-          <div className="pt-unit-4 border-t-[2px] border-light-line dark:border-dark-line font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface break-words">
-            {displayMeta}
+          <div className="pt-unit-4 border-t-[2px] border-light-line dark:border-dark-line flex flex-col gap-unit-2">
+            <div className="nb-shadow-sm w-full bg-light-surface dark:bg-dark-surface border-[2px] border-light-line dark:border-dark-line rounded px-unit-3 py-unit-2 font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface break-words">
+              {displayMeta}
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                if (onLogout) {
+                  onLogout();
+                } else {
+                  try {
+                    localStorage.removeItem(TOKEN_STORAGE_KEY);
+                    localStorage.removeItem(USER_STORAGE_KEY);
+                  } catch {
+                    // ignore
+                  }
+                  onNavigate('login');
+                }
+              }}
+              className="nb-btn w-full min-h-10 px-unit-3 py-unit-2 border-[2px] border-light-line dark:border-dark-line rounded bg-light-danger dark:bg-dark-danger text-light-on-danger dark:text-dark-on-danger font-label text-label-sm cursor-pointer text-center"
+            >
+              Keluar
+            </button>
           </div>
         </aside>
 
@@ -994,61 +1378,55 @@ export const ProjectPage: React.FC<ProjectPageProps> = ({
             className="max-w-[820px] mx-auto flex flex-col gap-unit-6"
           >
             {!isDosen ? (
-              <>
-                <div className="flex flex-col gap-unit-2">
-                  <span className="font-mono text-label-sm uppercase text-light-primary-text dark:text-dark-primary-text">
-                    Kelompok Project Mahasiswa
-                  </span>
-                  <h1 className="font-headline text-headline-lg-mobile lg:text-headline-lg text-light-on-surface dark:text-dark-on-surface">
-                    Pilih Slot Kelompok
-                  </h1>
-                  <p className="font-body text-body-md text-light-muted dark:text-dark-muted">
-                    Masukkan ID Project dari dosen untuk melihat daftar slot kelompok, sisa kuota, dan bergabung ke kelompok pilihan Anda.
-                  </p>
-                </div>
-
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    loadStudentGroups(studentProjectId);
-                  }}
-                  className="nb-shadow-md bg-light-surface dark:bg-dark-surface border-[3px] border-light-line dark:border-dark-line rounded p-unit-6 flex flex-col sm:flex-row gap-unit-3"
-                >
-                  <input
-                    type="text"
-                    value={studentProjectId}
-                    onChange={(e) => setStudentProjectId(e.target.value)}
-                    placeholder="Masukkan ID Project (UUID)"
-                    className="flex-1 min-h-11 px-unit-3 py-unit-2 bg-light-surface-2 dark:bg-dark-surface-2 border-[3px] border-light-line dark:border-dark-line rounded font-mono text-mono-sm focus:outline-none focus:border-light-primary dark:focus:border-dark-primary"
-                  />
-                  <button
-                    type="submit"
-                    disabled={isLoadingStudentGroups}
-                    className="nb-btn shrink-0 min-h-11 px-unit-6 py-unit-2 border-[3px] border-light-line dark:border-dark-line rounded bg-light-primary dark:bg-dark-primary hover:bg-light-primary-hover dark:hover:bg-dark-primary-hover text-light-on-primary dark:text-dark-on-primary font-label text-label-md cursor-pointer disabled:opacity-60"
-                  >
-                    {isLoadingStudentGroups ? 'Memuat...' : 'Muat Kelompok'}
-                  </button>
-                </form>
-
-                <AnimatePresence>
-                  {studentFeedback && (
-                    <motion.div
-                      initial={{ opacity: 0, y: -6 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -6 }}
-                      role="alert"
-                      className={`p-unit-4 border-[3px] border-light-line dark:border-dark-line rounded font-body text-body-sm font-bold ${
-                        studentFeedback.type === 'success'
-                          ? 'bg-light-primary-soft dark:bg-dark-primary-soft text-light-on-primary-soft dark:text-dark-on-primary-soft'
-                          : 'bg-red-100 dark:bg-red-950 text-light-danger dark:text-dark-danger'
-                      }`}
+              viewMode === 'detail' && studentProjectId ? (
+                <>
+                  <div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setStudentFeedback(null);
+                        setViewMode('list');
+                      }}
+                      className="nb-btn inline-flex items-center gap-unit-2 px-unit-4 py-unit-2 border-[3px] border-light-line dark:border-dark-line rounded bg-light-surface dark:bg-dark-surface font-label text-label-md cursor-pointer"
                     >
-                      {studentFeedback.message}
-                    </motion.div>
-                  )}
-                </AnimatePresence>
+                      &larr; Kembali ke Daftar Project
+                    </button>
+                  </div>
 
-                {studentGroupsData && (
+                  <div className="flex flex-col gap-unit-2">
+                    <span className="font-mono text-label-sm uppercase text-light-primary-text dark:text-dark-primary-text">
+                      Kelompok Project Mahasiswa
+                    </span>
+                    <h1 className="font-headline text-headline-lg-mobile lg:text-headline-lg text-light-on-surface dark:text-dark-on-surface">
+                      {studentGroupsData?.projectTitle || 'Pilih Slot Kelompok'}
+                    </h1>
+                  </div>
+
+                  <AnimatePresence>
+                    {studentFeedback && (
+                      <motion.div
+                        initial={{ opacity: 0, y: -6 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -6 }}
+                        role="alert"
+                        className={`p-unit-4 border-[3px] border-light-line dark:border-dark-line rounded font-body text-body-sm font-bold ${
+                          studentFeedback.type === 'success'
+                            ? 'bg-light-primary-soft dark:bg-dark-primary-soft text-light-on-primary-soft dark:text-dark-on-primary-soft'
+                            : 'bg-red-100 dark:bg-red-950 text-light-danger dark:text-dark-danger'
+                        }`}
+                      >
+                        {studentFeedback.message}
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+
+                  {isLoadingStudentGroups && !studentGroupsData ? (
+                    <div className="nb-shadow-md bg-light-surface dark:bg-dark-surface border-[3px] border-light-line dark:border-dark-line rounded p-unit-6 text-center font-mono text-mono-sm text-light-muted dark:text-dark-muted">
+                      Memuat daftar slot kelompok...
+                    </div>
+                  ) : null}
+
+                  {studentGroupsData && (
                   <section className="nb-shadow-md bg-light-surface dark:bg-dark-surface border-[3px] border-light-line dark:border-dark-line rounded p-unit-6 flex flex-col gap-unit-4">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-unit-3">
                       <div>
@@ -1137,7 +1515,13 @@ export const ProjectPage: React.FC<ProjectPageProps> = ({
                                               {m.student.id === savedUser?.id ? ' (Anda)' : ''}
                                               {m.peran ? ` · ${m.peran}` : ''}
                                             </span>
-                                            <span className="shrink-0 font-mono text-label-sm uppercase text-light-muted dark:text-dark-muted">
+                                            <span
+                                              className={`shrink-0 font-mono text-label-sm uppercase ${
+                                                m.jabatan.toLowerCase() === 'ketua'
+                                                  ? 'px-unit-2 py-0.5 border-[2px] border-light-line dark:border-dark-line rounded-sm bg-warn text-on-warn'
+                                                  : 'text-light-muted dark:text-dark-muted'
+                                              }`}
+                                            >
                                               {m.jabatan}
                                             </span>
                                           </div>
@@ -1158,18 +1542,16 @@ export const ProjectPage: React.FC<ProjectPageProps> = ({
                                         {studentGroupsData.allowStudentGroupEdit && myMembership && (
                                           <button
                                             type="button"
-                                            onClick={() => {
-                                              setMemberError('');
-                                              setEditingMember({
-                                                membershipId: myMembership.membershipId,
-                                                studentName: myMembership.student.name,
-                                                jabatan: myMembership.jabatan,
-                                                peran: myMembership.peran ?? '',
-                                              });
-                                            }}
-                                            className="nb-btn px-unit-3 py-unit-1.5 border-[2px] border-light-line dark:border-dark-line rounded bg-light-surface dark:bg-dark-surface font-label text-label-sm cursor-pointer"
+                                            onClick={() =>
+                                              setConfirmMemberExit({
+                                                mode: 'leave',
+                                                groupId: grp.id,
+                                                groupName: grp.name,
+                                              })
+                                            }
+                                            className="nb-btn px-unit-3 py-unit-1.5 border-[2px] border-light-line dark:border-dark-line rounded bg-light-danger dark:bg-dark-danger text-light-on-danger dark:text-dark-on-danger font-label text-label-sm cursor-pointer"
                                           >
-                                            Edit Peran
+                                            Keluar
                                           </button>
                                         )}
                                       </>
@@ -1204,6 +1586,80 @@ export const ProjectPage: React.FC<ProjectPageProps> = ({
                   </section>
                 )}
               </>
+              ) : (
+                <>
+                  <div className="flex flex-col gap-unit-2">
+                    <span className="font-mono text-label-sm uppercase text-light-primary-text dark:text-dark-primary-text">
+                      Project Kelas Saya
+                    </span>
+                    <h1 className="font-headline text-headline-lg-mobile lg:text-headline-lg text-light-on-surface dark:text-dark-on-surface">
+                      Daftar Project
+                    </h1>
+                    <p className="font-body text-body-md text-light-muted dark:text-dark-muted">
+                      Pilih salah satu project di bawah ini untuk melihat daftar kelompok dan memilih slot kelompok Anda.
+                    </p>
+                  </div>
+
+                  {isLoading ? (
+                    <div className="nb-shadow-md bg-light-surface dark:bg-dark-surface border-[3px] border-light-line dark:border-dark-line rounded p-unit-6 text-center font-mono text-mono-sm text-light-muted dark:text-dark-muted">
+                      Memuat daftar project...
+                    </div>
+                  ) : projects.length === 0 ? (
+                    <div className="nb-shadow-md bg-light-surface dark:bg-dark-surface border-[3px] border-dashed border-light-line dark:border-dark-line rounded p-unit-8 text-center font-body text-body-md text-light-muted dark:text-dark-muted">
+                      Belum ada project pada mata kuliah yang Anda ikuti.
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-unit-4 items-stretch">
+                      {projects.map((project) => (
+                        <article
+                          key={project.id}
+                          onClick={() => {
+                            setStudentFeedback(null);
+                            setStudentGroupsData(null);
+                            setStudentProjectId(project.id);
+                            setViewMode('detail');
+                            loadStudentGroups(project.id);
+                          }}
+                          className="nb-card bg-light-surface dark:bg-dark-surface border-[3px] border-light-line dark:border-dark-line rounded p-unit-6 flex flex-col justify-between gap-unit-4 h-full cursor-pointer"
+                        >
+                          <div className="flex flex-col gap-unit-3">
+                            <div className="flex items-center justify-between gap-unit-2">
+                              <span className="inline-flex px-unit-2 py-unit-1 border-[2px] border-light-line dark:border-dark-line rounded-sm bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-mono text-label-sm uppercase">
+                                {project.course?.code ?? 'PROJECT'}
+                              </span>
+                              <span className="font-mono text-mono-sm uppercase text-light-muted dark:text-dark-muted">
+                                {project.status}
+                              </span>
+                            </div>
+                            {project.course?.name && (
+                              <span className="self-start inline-flex px-unit-2 py-unit-1 border-[2px] border-light-line dark:border-dark-line rounded-sm bg-warn text-on-warn font-mono text-label-sm uppercase truncate max-w-full">
+                                {project.course.name}
+                              </span>
+                            )}
+                            <h3 className="font-headline text-headline-sm text-light-on-surface dark:text-dark-on-surface">
+                              {project.title}
+                            </h3>
+                            {project.description && (
+                              <p className="font-body text-body-sm text-light-muted dark:text-dark-muted line-clamp-2">
+                                {project.description}
+                              </p>
+                            )}
+                          </div>
+
+                          <div className="pt-unit-3 border-t-[2px] border-light-line/20 dark:border-dark-line/40 flex items-center justify-between gap-unit-3">
+                            <span className="font-mono text-mono-sm text-light-muted dark:text-dark-muted">
+                              Kode: {project.inviteCode}
+                            </span>
+                            <span className="font-label text-label-sm text-light-primary-text dark:text-dark-primary-text">
+                              Lihat Kelompok &rarr;
+                            </span>
+                          </div>
+                        </article>
+                      ))}
+                    </div>
+                  )}
+                </>
+              )
             ) : viewMode === 'detail' && activeProject ? (
               <>
                 <div>
@@ -1329,7 +1785,7 @@ export const ProjectPage: React.FC<ProjectPageProps> = ({
                     </div>
 
                     {unassignedStudents.length > 0 && (
-                      <div className="p-unit-3 border-[3px] border-light-line dark:border-dark-line rounded bg-light-danger dark:bg-dark-danger text-light-on-danger dark:text-dark-on-danger flex flex-col sm:flex-row sm:items-center justify-between gap-unit-3">
+                      <div className="p-unit-3 border-[3px] border-light-line dark:border-dark-line rounded bg-light-danger dark:bg-dark-danger text-light-on-danger dark:text-dark-on-danger">
                         <span className="font-body text-body-sm font-bold">
                           {unassignedStudents.length} mahasiswa belum mendapatkan kelompok:{' '}
                           {unassignedStudents
@@ -1338,13 +1794,6 @@ export const ProjectPage: React.FC<ProjectPageProps> = ({
                             .join(', ')}
                           {unassignedStudents.length > 2 ? ', ...' : ''}
                         </span>
-                        <button
-                          type="button"
-                          onClick={openRandomizePopup}
-                          className="nb-btn shrink-0 px-unit-3 py-unit-1 border-[2px] border-light-line dark:border-dark-line rounded bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-mono text-label-sm uppercase cursor-pointer"
-                        >
-                          Bagikan Acak
-                        </button>
                       </div>
                     )}
 
@@ -1366,15 +1815,67 @@ export const ProjectPage: React.FC<ProjectPageProps> = ({
                             <div
                               key={grp.id}
                               onClick={() => openGroupTableModal(grp)}
-                              className="nb-card bg-light-surface dark:bg-dark-surface-2 border-[3px] border-light-line dark:border-dark-line rounded p-unit-4 flex flex-col gap-unit-3 cursor-pointer"
+                              className="nb-card relative bg-light-surface dark:bg-dark-surface-2 border-[3px] border-light-line dark:border-dark-line rounded p-unit-4 flex flex-col gap-unit-3 cursor-pointer"
                             >
                               <div className="flex items-center justify-between gap-unit-2">
                                 <h3 className="font-headline text-headline-sm text-light-on-surface dark:text-dark-on-surface">
                                   {grp.name}
                                 </h3>
-                                <span className="font-mono text-mono-sm text-light-muted dark:text-dark-muted tabular-nums">
-                                  {grp.currentMembers} / {grp.maxMembers} anggota
-                                </span>
+                                <div
+                                  className="flex items-center gap-unit-2 relative"
+                                  onClick={(e) => e.stopPropagation()}
+                                >
+                                  <span className="font-mono text-mono-sm text-light-muted dark:text-dark-muted tabular-nums">
+                                    {grp.currentMembers} / {grp.maxMembers} anggota
+                                  </span>
+                                  {isDosen && (
+                                    <>
+                                      <button
+                                        type="button"
+                                        aria-label={`Opsi untuk ${grp.name}`}
+                                        onClick={() =>
+                                          setOpenMenuGroupId((prev) =>
+                                            prev === grp.id ? null : grp.id,
+                                          )
+                                        }
+                                        className="w-8 h-8 grid place-items-center border-[2px] border-light-line dark:border-dark-line rounded bg-light-surface-2 dark:bg-dark-surface hover:bg-light-primary dark:hover:bg-dark-primary text-light-on-surface dark:text-dark-on-surface cursor-pointer"
+                                      >
+                                        <svg className="w-4 h-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                                          <circle cx="12" cy="5" r="2" />
+                                          <circle cx="12" cy="12" r="2" />
+                                          <circle cx="12" cy="19" r="2" />
+                                        </svg>
+                                      </button>
+
+                                      {openMenuGroupId === grp.id && (
+                                        <div className="nb-shadow-sm absolute right-0 top-10 z-30 w-36 bg-light-surface dark:bg-dark-surface border-[3px] border-light-line dark:border-dark-line rounded overflow-hidden flex flex-col">
+                                          <button
+                                            type="button"
+                                            onClick={() => {
+                                              setOpenMenuGroupId(null);
+                                              setEditGroupError('');
+                                              setEditGroupName(grp.name);
+                                              setEditingGroup(grp);
+                                            }}
+                                            className="px-unit-3 py-unit-2 text-left font-label text-label-sm text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-2 dark:hover:bg-dark-surface-2 bg-transparent border-none cursor-pointer"
+                                          >
+                                            Edit
+                                          </button>
+                                          <button
+                                            type="button"
+                                            onClick={() => {
+                                              setOpenMenuGroupId(null);
+                                              setConfirmDeleteGroup(grp);
+                                            }}
+                                            className="px-unit-3 py-unit-2 text-left font-label text-label-sm text-light-danger dark:text-dark-danger hover:bg-red-50 dark:hover:bg-red-950/50 bg-transparent border-t-[2px] border-light-line/20 dark:border-dark-line/20 border-x-0 border-b-0 cursor-pointer"
+                                          >
+                                            Hapus
+                                          </button>
+                                        </div>
+                                      )}
+                                    </>
+                                  )}
+                                </div>
                               </div>
 
                               <div className="pt-unit-2 border-t-[2px] border-light-line/20 dark:border-dark-line/30 flex flex-col gap-unit-1.5">
@@ -1395,7 +1896,13 @@ export const ProjectPage: React.FC<ProjectPageProps> = ({
                                         </span>
                                         {m.peran ? ` · ${m.peran}` : ''}
                                       </span>
-                                      <span className="shrink-0 px-unit-2 py-unit-1 border-[2px] border-light-line dark:border-dark-line rounded-sm bg-light-primary-soft dark:bg-dark-primary-soft font-mono text-label-sm uppercase">
+                                      <span
+                                        className={`shrink-0 px-unit-2 py-unit-1 border-[2px] border-light-line dark:border-dark-line rounded-sm font-mono text-label-sm uppercase ${
+                                          m.jabatan.toLowerCase() === 'ketua'
+                                            ? 'bg-warn text-on-warn'
+                                            : 'bg-light-primary-soft dark:bg-dark-primary-soft'
+                                        }`}
+                                      >
                                         {m.jabatan}
                                       </span>
                                     </div>
@@ -1407,33 +1914,6 @@ export const ProjectPage: React.FC<ProjectPageProps> = ({
                                 <span className="font-mono text-mono-sm text-light-muted dark:text-dark-muted">
                                   Klik untuk buka tabel
                                 </span>
-                                {isDosen && (
-                                  <button
-                                    type="button"
-                                    aria-label={`Hapus ${grp.name}`}
-                                    title={`Hapus ${grp.name}`}
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      setConfirmDeleteGroup(grp);
-                                    }}
-                                    className="nb-btn w-9 h-9 grid place-items-center border-[3px] border-light-line dark:border-dark-line rounded bg-light-danger dark:bg-dark-danger text-light-on-danger dark:text-dark-on-danger cursor-pointer"
-                                  >
-                                    <svg
-                                      className="w-4 h-4"
-                                      viewBox="0 0 24 24"
-                                      fill="none"
-                                      stroke="currentColor"
-                                      strokeWidth="2.5"
-                                      strokeLinecap="square"
-                                      aria-hidden="true"
-                                    >
-                                      <path d="M3 6h18" />
-                                      <path d="M8 6V4h8v2" />
-                                      <path d="M19 6l-1 14H6L5 6" />
-                                      <path d="M10 11v6M14 11v6" />
-                                    </svg>
-                                  </button>
-                                )}
                               </div>
                             </div>
                           );
@@ -1729,8 +2209,11 @@ export const ProjectPage: React.FC<ProjectPageProps> = ({
                   )}
                 </AnimatePresence>
 
+                {/* Garis pembatas sebelum daftar project & template */}
+                <div className="border-t-[3px] border-light-line dark:border-dark-line" />
+
                 {/* Daftar Project Dosen */}
-                <section className="flex flex-col gap-unit-4">
+                <section className="nb-shadow-md bg-light-surface dark:bg-dark-surface border-[3px] border-light-line dark:border-dark-line rounded p-unit-6 flex flex-col gap-unit-4">
                   <div className="flex items-center justify-between">
                     <h2 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
                       Project Aktif &amp; Tersimpan
@@ -1741,11 +2224,11 @@ export const ProjectPage: React.FC<ProjectPageProps> = ({
                   </div>
 
                   {isLoading ? (
-                    <div className="nb-shadow-md bg-light-surface dark:bg-dark-surface border-[3px] border-light-line dark:border-dark-line rounded p-unit-6 text-center font-mono text-mono-sm text-light-muted dark:text-dark-muted">
+                    <div className="bg-light-surface-2 dark:bg-dark-surface-2 border-[2px] border-light-line dark:border-dark-line rounded p-unit-6 text-center font-mono text-mono-sm text-light-muted dark:text-dark-muted">
                       Memuat daftar project...
                     </div>
                   ) : projects.length === 0 ? (
-                    <div className="nb-shadow-md bg-light-surface dark:bg-dark-surface border-[3px] border-dashed border-light-line dark:border-dark-line rounded p-unit-8 flex flex-col items-center text-center gap-unit-4">
+                    <div className="bg-light-surface-2 dark:bg-dark-surface-2 border-[2px] border-dashed border-light-line dark:border-dark-line rounded p-unit-8 flex flex-col items-center text-center gap-unit-4">
                       <p className="font-body text-body-md text-light-muted dark:text-dark-muted max-w-md">
                         Belum ada project yang dibuat. Klik tombol di bawah untuk membuat project pertama Anda.
                       </p>
@@ -1763,7 +2246,7 @@ export const ProjectPage: React.FC<ProjectPageProps> = ({
                         <article
                           key={project.id}
                           onClick={() => openProjectDetail(project)}
-                          className="nb-card relative bg-light-surface dark:bg-dark-surface border-[3px] border-light-line dark:border-dark-line rounded p-unit-6 flex flex-col justify-between gap-unit-4 h-full cursor-pointer"
+                          className="nb-card relative bg-light-surface-2 dark:bg-dark-surface-2 border-[3px] border-light-line dark:border-dark-line rounded p-unit-6 flex flex-col justify-between gap-unit-4 h-full cursor-pointer"
                         >
                           <div className="flex flex-col gap-unit-3">
                             <div className="flex items-center justify-between gap-unit-2">
@@ -1826,6 +2309,12 @@ export const ProjectPage: React.FC<ProjectPageProps> = ({
                               </div>
                             </div>
 
+                            {project.course?.name && (
+                              <span className="self-start inline-flex px-unit-2 py-unit-1 border-[2px] border-light-line dark:border-dark-line rounded-sm bg-warn text-on-warn font-mono text-label-sm uppercase truncate max-w-full">
+                                {project.course.name}
+                              </span>
+                            )}
+
                             <h3 className="font-headline text-headline-sm text-light-on-surface dark:text-dark-on-surface">
                               {project.title}
                             </h3>
@@ -1851,7 +2340,7 @@ export const ProjectPage: React.FC<ProjectPageProps> = ({
                 </section>
 
                 {/* Daftar Template Tersimpan (US-07) */}
-                <section className="flex flex-col gap-unit-4 pt-unit-2">
+                <section className="nb-shadow-md bg-light-surface dark:bg-dark-surface border-[3px] border-light-line dark:border-dark-line rounded p-unit-6 flex flex-col gap-unit-4">
                   <div className="flex items-center justify-between">
                     <h2 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
                       Template Project Tersimpan
@@ -1862,7 +2351,7 @@ export const ProjectPage: React.FC<ProjectPageProps> = ({
                   </div>
 
                   {templates.length === 0 ? (
-                    <div className="bg-light-surface dark:bg-dark-surface border-[2px] border-dashed border-light-line dark:border-dark-line rounded p-unit-6 text-center font-body text-body-sm text-light-muted dark:text-dark-muted">
+                    <div className="bg-light-surface-2 dark:bg-dark-surface-2 border-[2px] border-dashed border-light-line dark:border-dark-line rounded p-unit-6 text-center font-body text-body-sm text-light-muted dark:text-dark-muted">
                       Belum ada template tersimpan. Centang opsi &ldquo;Simpan project ini sebagai Template Project&rdquo; saat membuat project baru.
                     </div>
                   ) : (
@@ -1870,10 +2359,10 @@ export const ProjectPage: React.FC<ProjectPageProps> = ({
                       {templates.map((tpl) => (
                         <article
                           key={tpl.id}
-                          className="nb-card bg-light-surface dark:bg-dark-surface border-[3px] border-light-line dark:border-dark-line rounded p-unit-6 flex flex-col justify-between gap-unit-4 h-full"
+                          className="nb-card bg-light-surface-2 dark:bg-dark-surface-2 border-[3px] border-light-line dark:border-dark-line rounded p-unit-6 flex flex-col justify-between gap-unit-4 h-full"
                         >
                           <div className="flex flex-col gap-unit-2">
-                            <span className="self-start inline-flex px-unit-2 py-unit-1 border-[2px] border-light-line dark:border-dark-line rounded-sm bg-light-surface-2 dark:bg-dark-surface-2 font-mono text-label-sm uppercase">
+                            <span className="self-start inline-flex px-unit-2 py-unit-1 border-[2px] border-light-line dark:border-dark-line rounded-sm bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-mono text-label-sm uppercase">
                               Template
                             </span>
                             <h3 className="font-headline text-headline-sm text-light-on-surface dark:text-dark-on-surface">
@@ -2588,13 +3077,15 @@ export const ProjectPage: React.FC<ProjectPageProps> = ({
                   </button>
                 </div>
 
-                {!isDosen && !canEditGroupTable && (
-                  <div className="p-unit-3 border-[2px] border-light-line dark:border-dark-line rounded bg-light-surface-2 dark:bg-dark-surface-2 font-body text-body-sm text-light-muted dark:text-dark-muted">
-                    {!studentGroupsData?.allowStudentGroupEdit
-                      ? 'Mode baca saja: Dosen belum membuka izin akses edit (Access) untuk mahasiswa.'
-                      : 'Mode baca saja: Anda hanya dapat mengisi Jabatan & Jobdesk pada kelompok yang Anda ikuti.'}
+                {!isDosen && !studentGroupsData?.allowStudentGroupEdit ? (
+                  <div className="p-unit-3 border-[3px] border-light-line dark:border-dark-line rounded bg-red-100 dark:bg-red-950 text-light-danger dark:text-dark-danger font-body text-body-sm font-bold">
+                    Tidak Ada Access
                   </div>
-                )}
+                ) : !isDosen && !canEditGroupTable && selectedGroupModal.members.length > 0 ? (
+                  <div className="p-unit-3 border-[2px] border-light-line dark:border-dark-line rounded bg-light-surface-2 dark:bg-dark-surface-2 font-body text-body-sm text-light-muted dark:text-dark-muted">
+                    Anda hanya dapat mengisi Jabatan &amp; Jobdesk pada kelompok yang Anda ikuti.
+                  </div>
+                ) : null}
 
                 {groupTableError && (
                   <div className="p-unit-3 border-[3px] border-light-line dark:border-dark-line rounded bg-red-100 dark:bg-red-950 text-light-danger dark:text-dark-danger font-body text-body-sm font-bold">
@@ -2618,7 +3109,10 @@ export const ProjectPage: React.FC<ProjectPageProps> = ({
                         <th className="px-unit-3 py-unit-2 border-r-[2px] border-light-line dark:border-dark-line w-36">
                           Jabatan
                         </th>
-                        <th className="px-unit-3 py-unit-2">Jobdesk</th>
+                        <th className="px-unit-3 py-unit-2">
+                          Jobdesk
+                        </th>
+                        <th className="px-unit-3 py-unit-2 w-24" aria-label="Aksi" />
                       </tr>
                     </thead>
                     <tbody>
@@ -2640,23 +3134,21 @@ export const ProjectPage: React.FC<ProjectPageProps> = ({
                             return (
                               <tr
                                 key={m.membershipId}
-                                className="border-b-[2px] last:border-b-0 border-light-line/20 dark:border-dark-line/30 font-body text-body-sm"
+                                className="border-b-[2px] last:border-b-0 border-light-line dark:border-dark-line font-body text-body-sm"
                               >
-                                <td className="px-unit-3 py-unit-2 border-r-[2px] border-light-line/20 dark:border-dark-line/30 text-center font-mono">
+                                <td className="px-unit-3 py-unit-2 border-r-[2px] border-light-line dark:border-dark-line text-center font-mono">
                                   {idx + 1}
                                 </td>
-                                <td className="px-unit-3 py-unit-2 border-r-[2px] border-light-line/20 dark:border-dark-line/30 font-bold">
+                                <td className="px-unit-3 py-unit-2 border-r-[2px] border-light-line dark:border-dark-line font-bold">
                                   {m.student.name}
                                 </td>
-                                <td className="px-unit-3 py-unit-2 border-r-[2px] border-light-line/20 dark:border-dark-line/30 font-mono">
+                                <td className="px-unit-3 py-unit-2 border-r-[2px] border-light-line dark:border-dark-line font-mono">
                                   {m.student.identifier}
                                 </td>
-                                <td className="px-unit-3 py-unit-2 border-r-[2px] border-light-line/20 dark:border-dark-line/30">
-                                  <input
-                                    type="text"
-                                    list="jabatan-options"
+                                <td className="px-unit-3 py-unit-2 border-r-[2px] border-light-line dark:border-dark-line">
+                                  <select
                                     disabled={!canEditGroupTable}
-                                    value={draft.jabatan}
+                                    value={draft.jabatan.toLowerCase() === 'ketua' ? 'ketua' : 'anggota'}
                                     onChange={(e) =>
                                       setMemberDrafts((prev) => ({
                                         ...prev,
@@ -2666,9 +3158,11 @@ export const ProjectPage: React.FC<ProjectPageProps> = ({
                                         },
                                       }))
                                     }
-                                    placeholder="Ketua / Anggota"
                                     className="w-full min-h-9 px-unit-2 py-unit-1 border-[2px] border-light-line dark:border-dark-line rounded bg-light-surface-2 dark:bg-dark-surface-2 font-mono text-label-sm focus:outline-none focus:border-light-primary dark:focus:border-dark-primary disabled:opacity-60"
-                                  />
+                                  >
+                                    <option value="ketua">Ketua</option>
+                                    <option value="anggota">Anggota</option>
+                                  </select>
                                 </td>
                                 <td className="px-unit-3 py-unit-2">
                                   <input
@@ -2688,6 +3182,26 @@ export const ProjectPage: React.FC<ProjectPageProps> = ({
                                     className="w-full min-h-9 px-unit-2 py-unit-1 border-[2px] border-light-line dark:border-dark-line rounded bg-light-surface-2 dark:bg-dark-surface-2 font-body text-body-sm focus:outline-none focus:border-light-primary dark:focus:border-dark-primary disabled:opacity-60"
                                   />
                                 </td>
+                                <td className="px-unit-3 py-unit-2 text-center">
+                                  {canEditGroupTable &&
+                                    (isDosen || m.student.id === savedUser?.id) && (
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setConfirmMemberExit({
+                                            mode: 'table-remove',
+                                            groupId: selectedGroupModal.id,
+                                            groupName: selectedGroupModal.name,
+                                            membershipId: m.membershipId,
+                                            studentName: m.student.name,
+                                          })
+                                        }
+                                        className="nb-btn px-unit-3 py-unit-1 border-[2px] border-light-line dark:border-dark-line rounded bg-light-danger dark:bg-dark-danger text-light-on-danger dark:text-dark-on-danger font-label text-label-sm cursor-pointer"
+                                      >
+                                        Hapus
+                                      </button>
+                                    )}
+                                </td>
                               </tr>
                             );
                           }
@@ -2705,53 +3219,108 @@ export const ProjectPage: React.FC<ProjectPageProps> = ({
                           return (
                             <tr
                               key={`empty-${idx}`}
-                              className="border-b-[2px] last:border-b-0 border-light-line/20 dark:border-dark-line/30 font-body text-body-sm"
+                              className="border-b-[2px] last:border-b-0 border-light-line dark:border-dark-line font-body text-body-sm"
                             >
-                              <td className="px-unit-3 py-unit-2 border-r-[2px] border-light-line/20 dark:border-dark-line/30 text-center font-mono">
+                              <td className="px-unit-3 py-unit-2 border-r-[2px] border-light-line dark:border-dark-line text-center font-mono">
                                 {idx + 1}
                               </td>
-                              <td className="px-unit-3 py-unit-2 border-r-[2px] border-light-line/20 dark:border-dark-line/30">
+                              <td className="px-unit-3 py-unit-2 border-r-[2px] border-light-line dark:border-dark-line relative">
                                 <input
                                   type="text"
                                   disabled={!canTypeEmptySlot}
                                   value={slotDraft.nama}
-                                  onChange={(e) =>
+                                  onFocus={() => isDosen && setActiveEmptyRowIndex(idx)}
+                                  onClick={() => isDosen && setActiveEmptyRowIndex(idx)}
+                                  onChange={(e) => {
+                                    if (groupTableError) setGroupTableError('');
                                     setEmptySlotDrafts((prev) => ({
                                       ...prev,
                                       [selectedGroupModal.id]: {
                                         ...(prev[selectedGroupModal.id] ?? {}),
                                         [idx]: { ...slotDraft, nama: e.target.value },
                                       },
-                                    }))
-                                  }
+                                    }));
+                                  }}
                                   placeholder="Nama mahasiswa"
                                   className="w-full min-h-9 px-unit-2 py-unit-1 border-[2px] border-light-line dark:border-dark-line rounded bg-light-surface-2 dark:bg-dark-surface-2 font-body text-body-sm focus:outline-none focus:border-light-primary dark:focus:border-dark-primary disabled:opacity-60"
                                 />
+                                {isDosen && activeEmptyRowIndex === idx && (
+                                  <div className="nb-shadow-sm absolute left-0 right-0 top-full mt-1 z-40 max-h-40 overflow-y-auto bg-light-surface dark:bg-dark-surface border-[2px] border-light-line dark:border-dark-line rounded">
+                                    {unassignedStudents.filter(
+                                      (u) =>
+                                        !slotDraft.nama.trim() ||
+                                        u.name.toLowerCase().includes(slotDraft.nama.trim().toLowerCase()) ||
+                                        u.identifier.toLowerCase().includes(slotDraft.nama.trim().toLowerCase()),
+                                    ).length === 0 ? (
+                                      <div className="px-unit-3 py-unit-2 font-mono text-mono-sm text-light-muted dark:text-dark-muted">
+                                        Tidak ada mahasiswa tersisa
+                                      </div>
+                                    ) : (
+                                      unassignedStudents
+                                        .filter(
+                                          (u) =>
+                                            !slotDraft.nama.trim() ||
+                                            u.name.toLowerCase().includes(slotDraft.nama.trim().toLowerCase()) ||
+                                            u.identifier.toLowerCase().includes(slotDraft.nama.trim().toLowerCase()),
+                                        )
+                                        .map((u) => (
+                                          <button
+                                            key={u.id}
+                                            type="button"
+                                            onClick={() => {
+                                              if (groupTableError) setGroupTableError('');
+                                              setEmptySlotDrafts((prev) => ({
+                                                ...prev,
+                                                [selectedGroupModal.id]: {
+                                                  ...(prev[selectedGroupModal.id] ?? {}),
+                                                  [idx]: {
+                                                    ...slotDraft,
+                                                    nama: u.name,
+                                                    nim: u.identifier,
+                                                  },
+                                                },
+                                              }));
+                                              setActiveEmptyRowIndex(null);
+                                            }}
+                                            className="w-full px-unit-3 py-unit-2 text-left hover:bg-light-surface-2 dark:hover:bg-dark-surface-2 border-b last:border-b-0 border-light-line/20 dark:border-dark-line/20 bg-transparent border-x-0 border-t-0 cursor-pointer"
+                                          >
+                                            <div className="font-body text-body-sm font-bold truncate">
+                                              {u.name}
+                                            </div>
+                                            <div className="font-mono text-mono-sm text-light-muted dark:text-dark-muted">
+                                              NIM {u.identifier}
+                                            </div>
+                                          </button>
+                                        ))
+                                    )}
+                                  </div>
+                                )}
                               </td>
-                              <td className="px-unit-3 py-unit-2 border-r-[2px] border-light-line/20 dark:border-dark-line/30">
+                              <td className="px-unit-3 py-unit-2 border-r-[2px] border-light-line dark:border-dark-line relative">
                                 <input
                                   type="text"
                                   disabled={!canTypeEmptySlot}
                                   value={slotDraft.nim}
-                                  onChange={(e) =>
+                                  onFocus={() => isDosen && setActiveEmptyRowIndex(idx)}
+                                  onClick={() => isDosen && setActiveEmptyRowIndex(idx)}
+                                  onChange={(e) => {
+                                    if (groupTableError) setGroupTableError('');
                                     setEmptySlotDrafts((prev) => ({
                                       ...prev,
                                       [selectedGroupModal.id]: {
                                         ...(prev[selectedGroupModal.id] ?? {}),
                                         [idx]: { ...slotDraft, nim: e.target.value },
                                       },
-                                    }))
-                                  }
+                                    }));
+                                  }}
                                   placeholder="NIM"
                                   className="w-full min-h-9 px-unit-2 py-unit-1 border-[2px] border-light-line dark:border-dark-line rounded bg-light-surface-2 dark:bg-dark-surface-2 font-mono text-mono-sm focus:outline-none focus:border-light-primary dark:focus:border-dark-primary disabled:opacity-60"
                                 />
                               </td>
-                              <td className="px-unit-3 py-unit-2 border-r-[2px] border-light-line/20 dark:border-dark-line/30">
-                                <input
-                                  type="text"
-                                  list="jabatan-options"
+                              <td className="px-unit-3 py-unit-2 border-r-[2px] border-light-line dark:border-dark-line">
+                                <select
                                   disabled={!canTypeEmptySlot}
-                                  value={slotDraft.jabatan}
+                                  value={slotDraft.jabatan.toLowerCase() === 'ketua' ? 'ketua' : 'anggota'}
                                   onChange={(e) =>
                                     setEmptySlotDrafts((prev) => ({
                                       ...prev,
@@ -2761,9 +3330,11 @@ export const ProjectPage: React.FC<ProjectPageProps> = ({
                                       },
                                     }))
                                   }
-                                  placeholder="Ketua / Anggota"
                                   className="w-full min-h-9 px-unit-2 py-unit-1 border-[2px] border-light-line dark:border-dark-line rounded bg-light-surface-2 dark:bg-dark-surface-2 font-mono text-label-sm focus:outline-none focus:border-light-primary dark:focus:border-dark-primary disabled:opacity-60"
-                                />
+                                >
+                                  <option value="ketua">Ketua</option>
+                                  <option value="anggota">Anggota</option>
+                                </select>
                               </td>
                               <td className="px-unit-3 py-unit-2">
                                 <input
@@ -2783,36 +3354,108 @@ export const ProjectPage: React.FC<ProjectPageProps> = ({
                                   className="w-full min-h-9 px-unit-2 py-unit-1 border-[2px] border-light-line dark:border-dark-line rounded bg-light-surface-2 dark:bg-dark-surface-2 font-body text-body-sm focus:outline-none focus:border-light-primary dark:focus:border-dark-primary disabled:opacity-60"
                                 />
                               </td>
+                              <td className="px-unit-3 py-unit-2 text-center">
+                                {isDosen &&
+                                  (slotDraft.nama.trim() ||
+                                    slotDraft.nim.trim() ||
+                                    slotDraft.peran.trim()) && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        if (groupTableError) setGroupTableError('');
+                                        setEmptySlotDrafts((prev) => ({
+                                          ...prev,
+                                          [selectedGroupModal.id]: {
+                                            ...(prev[selectedGroupModal.id] ?? {}),
+                                            [idx]: {
+                                              nama: '',
+                                              nim: '',
+                                              jabatan: idx === 0 ? 'Ketua' : 'Anggota',
+                                              peran: '',
+                                            },
+                                          },
+                                        }));
+                                      }}
+                                      className="nb-btn px-unit-3 py-unit-1 border-[2px] border-light-line dark:border-dark-line rounded bg-light-danger dark:bg-dark-danger text-light-on-danger dark:text-dark-on-danger font-label text-label-sm cursor-pointer"
+                                    >
+                                      Hapus
+                                    </button>
+                                  )}
+                              </td>
                             </tr>
                           );
                         },
                       )}
                     </tbody>
                   </table>
-                  <datalist id="jabatan-options">
-                    <option value="Ketua" />
-                    <option value="Anggota" />
-                  </datalist>
                 </div>
 
-                <div className="flex items-center justify-end gap-unit-2 pt-unit-2 border-t-[2px] border-light-line/20 dark:border-dark-line/40">
-                  <button
-                    type="button"
-                    disabled={isSavingGroupTable}
-                    onClick={() => setSelectedGroupModal(null)}
-                    className="nb-btn min-h-10 px-unit-4 py-unit-2 border-[3px] border-light-line dark:border-dark-line rounded bg-light-surface dark:bg-dark-surface font-label text-label-md cursor-pointer disabled:opacity-60"
-                  >
-                    Tutup
-                  </button>
-                  {(canEditGroupTable || (isDosen && selectedGroupModal.maxMembers > 0)) && (
+                <div className="flex flex-wrap items-center justify-between gap-unit-2 pt-unit-2 border-t-[2px] border-light-line/20 dark:border-dark-line/40">
+                  <div>
+                    {isDosen &&
+                      (selectedGroupModal.members.length > 0 ||
+                        Object.values(emptySlotDrafts[selectedGroupModal.id] ?? {}).some(
+                          (s) => s.nama.trim() || s.nim.trim() || s.peran.trim(),
+                        )) && (
+                        <button
+                          type="button"
+                          disabled={isSavingGroupTable}
+                          onClick={() => {
+                            if (groupTableError) setGroupTableError('');
+                            if (selectedGroupModal.members.length > 0) {
+                              setPendingRemovedMembers((prev) => [
+                                ...prev,
+                                ...selectedGroupModal.members.map((m) => ({
+                                  membershipId: m.membershipId,
+                                  isSelf: false,
+                                  studentName: m.student.name,
+                                })),
+                              ]);
+                              setSelectedGroupModal((prev) =>
+                                prev
+                                  ? {
+                                      ...prev,
+                                      currentMembers: 0,
+                                      remainingSlots: prev.maxMembers,
+                                      isFull: false,
+                                      members: [],
+                                    }
+                                  : null,
+                              );
+                            }
+                            setEmptySlotDrafts((prev) => {
+                              const next = { ...prev };
+                              delete next[selectedGroupModal.id];
+                              return next;
+                            });
+                          }}
+                          className="nb-btn min-h-10 px-unit-4 py-unit-2 border-[3px] border-light-line dark:border-dark-line rounded bg-light-danger dark:bg-dark-danger text-light-on-danger dark:text-dark-on-danger font-label text-label-md cursor-pointer disabled:opacity-60"
+                        >
+                          Hapus Semua
+                        </button>
+                      )}
+                  </div>
+
+                  <div className="flex items-center gap-unit-2">
+                    <button
+                      type="button"
+                      disabled={isSavingGroupTable}
+                      onClick={() => setSelectedGroupModal(null)}
+                      className="nb-btn min-h-10 px-unit-4 py-unit-2 border-[3px] border-light-line dark:border-dark-line rounded bg-light-surface dark:bg-dark-surface font-label text-label-md cursor-pointer disabled:opacity-60"
+                    >
+                      Tutup
+                    </button>
                     <button
                       type="submit"
-                      disabled={isSavingGroupTable}
-                      className="nb-btn min-h-10 px-unit-6 py-unit-2 border-[3px] border-light-line dark:border-dark-line rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-md cursor-pointer disabled:opacity-60"
+                      disabled={
+                        isSavingGroupTable ||
+                        (!isDosen && !studentGroupsData?.allowStudentGroupEdit)
+                      }
+                      className="nb-btn min-h-10 px-unit-6 py-unit-2 border-[3px] border-light-line dark:border-dark-line rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-md cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                     >
-                      {isSavingGroupTable ? 'Menyimpan...' : 'Simpan Perubahan'}
+                      {isSavingGroupTable ? 'Menyimpan...' : 'Save'}
                     </button>
-                  )}
+                  </div>
                 </div>
               </motion.form>
             </motion.div>
@@ -2885,6 +3528,171 @@ export const ProjectPage: React.FC<ProjectPageProps> = ({
                   className="nb-btn min-h-10 px-unit-6 py-unit-2 border-[3px] border-light-line dark:border-dark-line rounded bg-light-danger dark:bg-dark-danger text-light-on-danger dark:text-dark-on-danger font-label text-label-md cursor-pointer disabled:opacity-60"
                 >
                   {isDeletingGroup ? 'Menghapus...' : 'Hapus Kelompok'}
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Popup Modal Edit Nama Kelompok */}
+      <AnimatePresence>
+        {editingGroup && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-unit-4"
+            onClick={() => !isSavingGroupName && setEditingGroup(null)}
+          >
+            <motion.form
+              initial={{ opacity: 0, scale: 0.96, y: 10 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, y: 10 }}
+              transition={{ duration: 0.2 }}
+              onClick={(e) => e.stopPropagation()}
+              onSubmit={handleSaveGroupName}
+              className="nb-shadow-md w-full max-w-md bg-light-surface dark:bg-dark-surface border-[3px] border-light-line dark:border-dark-line rounded p-unit-6 flex flex-col gap-unit-4"
+            >
+              <div className="flex items-start justify-between gap-unit-3">
+                <div>
+                  <span className="font-mono text-label-sm uppercase text-light-primary-text dark:text-dark-primary-text">
+                    Edit Kelompok
+                  </span>
+                  <h2 className="font-headline text-headline-sm text-light-on-surface dark:text-dark-on-surface mt-unit-1">
+                    Ubah Nama Kelompok
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  disabled={isSavingGroupName}
+                  onClick={() => setEditingGroup(null)}
+                  className="nb-btn w-9 h-9 grid place-items-center border-[3px] border-light-line dark:border-dark-line rounded bg-light-surface-2 dark:bg-dark-surface-2 font-headline text-label-md cursor-pointer disabled:opacity-60"
+                  aria-label="Tutup popup"
+                >
+                  ×
+                </button>
+              </div>
+
+              {editGroupError && (
+                <div className="p-unit-3 border-[3px] border-light-line dark:border-dark-line rounded bg-red-100 dark:bg-red-950 text-light-danger dark:text-dark-danger font-body text-body-sm font-bold">
+                  {editGroupError}
+                </div>
+              )}
+
+              <div className="flex flex-col gap-unit-1">
+                <label
+                  htmlFor="edit-group-name-input"
+                  className="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface"
+                >
+                  Nama Kelompok
+                </label>
+                <input
+                  id="edit-group-name-input"
+                  type="text"
+                  autoFocus
+                  value={editGroupName}
+                  onChange={(e) => {
+                    setEditGroupName(e.target.value);
+                    if (editGroupError) setEditGroupError('');
+                  }}
+                  placeholder="Mis. Tim Hijau (A)"
+                  className="w-full min-h-11 px-unit-3 py-unit-2 border-[3px] border-light-line dark:border-dark-line rounded bg-light-surface-2 dark:bg-dark-surface-2 font-body text-body-md focus:outline-none focus:border-light-primary dark:focus:border-dark-primary"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-unit-2 pt-unit-2 border-t-[2px] border-light-line/20 dark:border-dark-line/40">
+                <button
+                  type="button"
+                  disabled={isSavingGroupName}
+                  onClick={() => setEditingGroup(null)}
+                  className="nb-btn min-h-10 px-unit-4 py-unit-2 border-[3px] border-light-line dark:border-dark-line rounded bg-light-surface dark:bg-dark-surface font-label text-label-md cursor-pointer disabled:opacity-60"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSavingGroupName}
+                  className="nb-btn min-h-10 px-unit-6 py-unit-2 border-[3px] border-light-line dark:border-dark-line rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-md cursor-pointer disabled:opacity-60"
+                >
+                  {isSavingGroupName ? 'Menyimpan...' : 'Simpan'}
+                </button>
+              </div>
+            </motion.form>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Popup Card Konfirmasi Keluar / Hapus Anggota Kelompok */}
+      <AnimatePresence>
+        {confirmMemberExit && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="fixed inset-0 z-[60] bg-black/50 flex items-center justify-center p-unit-4"
+            onClick={() => !isProcessingMemberExit && setConfirmMemberExit(null)}
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.96, y: 10 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, y: 10 }}
+              transition={{ duration: 0.2 }}
+              onClick={(e) => e.stopPropagation()}
+              role="dialog"
+              aria-modal="true"
+              className="nb-shadow-md w-full max-w-md bg-light-surface dark:bg-dark-surface border-[3px] border-light-line dark:border-dark-line rounded p-unit-6 flex flex-col gap-unit-4"
+            >
+              <div className="flex items-start justify-between gap-unit-3">
+                <div>
+                  <span className="font-mono text-label-sm uppercase text-light-danger dark:text-dark-danger">
+                    Konfirmasi
+                  </span>
+                  <h2 className="font-headline text-headline-sm text-light-on-surface dark:text-dark-on-surface mt-unit-1">
+                    {confirmMemberExit.mode === 'leave'
+                      ? 'Keluar dari Kelompok?'
+                      : 'Hapus dari Kelompok?'}
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  disabled={isProcessingMemberExit}
+                  onClick={() => setConfirmMemberExit(null)}
+                  className="nb-btn w-9 h-9 grid place-items-center border-[3px] border-light-line dark:border-dark-line rounded bg-light-surface-2 dark:bg-dark-surface-2 font-headline text-label-md cursor-pointer disabled:opacity-60"
+                  aria-label="Tutup popup"
+                >
+                  ×
+                </button>
+              </div>
+
+              <p className="font-body text-body-sm text-light-muted dark:text-dark-muted">
+                {confirmMemberExit.mode === 'leave' || !isDosen
+                  ? `Apakah Anda yakin ingin keluar dari ${confirmMemberExit.groupName}?`
+                  : `Apakah Anda yakin ingin menghapus ${confirmMemberExit.studentName} dari ${confirmMemberExit.groupName}?`}
+              </p>
+
+              <div className="flex items-center justify-end gap-unit-2 pt-unit-2 border-t-[2px] border-light-line/20 dark:border-dark-line/40">
+                <button
+                  type="button"
+                  disabled={isProcessingMemberExit}
+                  onClick={() => setConfirmMemberExit(null)}
+                  className="nb-btn min-h-10 px-unit-4 py-unit-2 border-[3px] border-light-line dark:border-dark-line rounded bg-light-surface dark:bg-dark-surface font-label text-label-md cursor-pointer disabled:opacity-60"
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  disabled={isProcessingMemberExit}
+                  onClick={executeMemberExitAction}
+                  className="nb-btn min-h-10 px-unit-6 py-unit-2 border-[3px] border-light-line dark:border-dark-line rounded bg-light-danger dark:bg-dark-danger text-light-on-danger dark:text-dark-on-danger font-label text-label-md cursor-pointer disabled:opacity-60"
+                >
+                  {isProcessingMemberExit
+                    ? 'Memproses...'
+                    : confirmMemberExit.mode === 'leave'
+                      ? 'Ya, Keluar'
+                      : 'Ya, Hapus'}
                 </button>
               </div>
             </motion.div>

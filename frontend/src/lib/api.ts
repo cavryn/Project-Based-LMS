@@ -536,9 +536,32 @@ export const groupsApi = {
     return data as { message: string; groupId: string; membershipId?: string };
   },
 
+  async leaveGroup(groupId: string) {
+    const { data } = await apiClient.delete(`/groups/${groupId}/leave`);
+    return data as { message: string };
+  },
+
   async updateGroupMember(membershipId: string, payload: UpdateGroupMemberPayload) {
     const { data } = await apiClient.patch(`/groups/members/${membershipId}`, payload);
     return data as { message: string; member?: GroupMemberItem };
+  },
+
+  async deleteGroupMember(membershipId: string) {
+    const { data } = await apiClient.delete(`/groups/members/${membershipId}`);
+    return data as { message: string };
+  },
+
+  async addGroupMember(
+    groupId: string,
+    payload: { studentId: string; jabatan?: 'ketua' | 'anggota'; peran?: string },
+  ) {
+    const { data } = await apiClient.post(`/groups/${groupId}/members`, payload);
+    return data as { message?: string; member?: GroupMemberItem };
+  },
+
+  async updateGroup(groupId: string, payload: { name: string }) {
+    const { data } = await apiClient.patch(`/groups/${groupId}`, payload);
+    return data as { message?: string; group?: GroupItem };
   },
 
   async deleteGroup(groupId: string) {

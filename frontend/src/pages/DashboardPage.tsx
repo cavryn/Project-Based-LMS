@@ -247,14 +247,6 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                 </span>
               </span>
             </button>
-
-            <button
-              type="button"
-              onClick={onLogout}
-              className="nb-btn min-h-10 px-unit-3 py-unit-1 border-[3px] border-light-line dark:border-dark-line rounded bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-label text-label-sm cursor-pointer"
-            >
-              Keluar
-            </button>
           </div>
         </div>
       </header>
@@ -381,10 +373,19 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
             </nav>
           </div>
 
-          <div className="pt-unit-4 border-t-[2px] border-light-line dark:border-dark-line">
-            <p className="font-mono text-mono-sm text-light-on-surface dark:text-dark-muted break-words">
-              {displayMeta}
-            </p>
+          <div className="pt-unit-4 border-t-[2px] border-light-line dark:border-dark-line flex flex-col gap-unit-2">
+            <div className="nb-shadow-sm w-full bg-light-surface dark:bg-dark-surface border-[2px] border-light-line dark:border-dark-line rounded px-unit-3 py-unit-2">
+              <p className="font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface break-words">
+                {displayMeta}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onLogout}
+              className="nb-btn w-full min-h-10 px-unit-3 py-unit-2 border-[2px] border-light-line dark:border-dark-line rounded bg-light-danger dark:bg-dark-danger text-light-on-danger dark:text-dark-on-danger font-label text-label-sm cursor-pointer text-center"
+            >
+              Keluar
+            </button>
           </div>
         </aside>
 

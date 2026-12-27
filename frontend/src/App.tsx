@@ -206,6 +206,7 @@ export default function App() {
           {currentPage === 'tambah-mata-kuliah' && (
             <TambahMataKuliahPage
               onNavigate={(p) => navigateTo(p as PageRoute)}
+              onLogout={handleLogout}
               theme={theme}
               onToggleTheme={toggleTheme}
               currentUser={currentUser}
@@ -215,6 +216,7 @@ export default function App() {
           {currentPage === 'people' && (
             <PeoplePage
               onNavigate={(p) => navigateTo(p as PageRoute)}
+              onLogout={handleLogout}
               theme={theme}
               onToggleTheme={toggleTheme}
               activeRole={activeRole}
@@ -241,6 +243,7 @@ export default function App() {
           {currentPage === 'project' && (
             <ProjectPage
               onNavigate={(p) => navigateTo(p as PageRoute)}
+              onLogout={handleLogout}
               theme={theme}
               onToggleTheme={toggleTheme}
               activeRole={activeRole}
