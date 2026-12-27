@@ -243,6 +243,7 @@ export default function App() {
               onNavigate={(p) => navigateTo(p as PageRoute)}
               theme={theme}
               onToggleTheme={toggleTheme}
+              activeRole={activeRole}
               currentUser={currentUser}
             />
           )}
