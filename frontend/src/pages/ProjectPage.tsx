@@ -1275,7 +1275,7 @@ export const ProjectPage: React.FC<ProjectPageProps> = ({
                       <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
                       <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
                     </svg>
-                    <span>Mata Kuliah</span>
+                    <span>Class</span>
                   </span>
                   <svg
                     className={`w-4 h-4 transition-transform ${courseMenuOpen ? 'rotate-180' : ''}`}
@@ -3049,6 +3049,7 @@ export const ProjectPage: React.FC<ProjectPageProps> = ({
                 exit={{ opacity: 0, scale: 0.96, y: 10 }}
                 transition={{ duration: 0.2 }}
                 onClick={(e) => e.stopPropagation()}
+                onMouseDown={() => setActiveEmptyRowIndex(null)}
                 onSubmit={handleSaveGroupTable}
                 className="nb-shadow-md w-full max-w-3xl bg-light-surface dark:bg-dark-surface border-[3px] border-light-line dark:border-dark-line rounded p-unit-6 flex flex-col gap-unit-4 max-h-[90vh] overflow-y-auto"
               >
@@ -3230,7 +3231,11 @@ export const ProjectPage: React.FC<ProjectPageProps> = ({
                                   disabled={!canTypeEmptySlot}
                                   value={slotDraft.nama}
                                   onFocus={() => isDosen && setActiveEmptyRowIndex(idx)}
-                                  onClick={() => isDosen && setActiveEmptyRowIndex(idx)}
+                                  onMouseDown={(e) => e.stopPropagation()}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    if (isDosen) setActiveEmptyRowIndex(idx);
+                                  }}
                                   onChange={(e) => {
                                     if (groupTableError) setGroupTableError('');
                                     setEmptySlotDrafts((prev) => ({
@@ -3245,7 +3250,10 @@ export const ProjectPage: React.FC<ProjectPageProps> = ({
                                   className="w-full min-h-9 px-unit-2 py-unit-1 border-[2px] border-light-line dark:border-dark-line rounded bg-light-surface-2 dark:bg-dark-surface-2 font-body text-body-sm focus:outline-none focus:border-light-primary dark:focus:border-dark-primary disabled:opacity-60"
                                 />
                                 {isDosen && activeEmptyRowIndex === idx && (
-                                  <div className="nb-shadow-sm absolute left-0 right-0 top-full mt-1 z-40 max-h-40 overflow-y-auto bg-light-surface dark:bg-dark-surface border-[2px] border-light-line dark:border-dark-line rounded">
+                                  <div
+                                    onMouseDown={(e) => e.stopPropagation()}
+                                    className="nb-shadow-sm absolute left-0 right-0 top-full mt-1 z-40 max-h-40 overflow-y-auto bg-light-surface dark:bg-dark-surface border-[2px] border-light-line dark:border-dark-line rounded"
+                                  >
                                     {unassignedStudents.filter(
                                       (u) =>
                                         !slotDraft.nama.trim() ||
@@ -3302,7 +3310,11 @@ export const ProjectPage: React.FC<ProjectPageProps> = ({
                                   disabled={!canTypeEmptySlot}
                                   value={slotDraft.nim}
                                   onFocus={() => isDosen && setActiveEmptyRowIndex(idx)}
-                                  onClick={() => isDosen && setActiveEmptyRowIndex(idx)}
+                                  onMouseDown={(e) => e.stopPropagation()}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    if (isDosen) setActiveEmptyRowIndex(idx);
+                                  }}
                                   onChange={(e) => {
                                     if (groupTableError) setGroupTableError('');
                                     setEmptySlotDrafts((prev) => ({

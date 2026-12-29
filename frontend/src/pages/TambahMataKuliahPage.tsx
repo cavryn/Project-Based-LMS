@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { coursesApi, getApiErrorMessage, TOKEN_STORAGE_KEY } from '../lib/api';
+import { coursesApi, getApiErrorMessage, TOKEN_STORAGE_KEY, type ClassRoomItem } from '../lib/api';
 
 export interface CourseFormPayload {
   course: {
@@ -20,6 +20,7 @@ export interface CourseFormPayload {
 
 interface TambahMataKuliahPageProps {
   onNavigate: (page: string) => void;
+  onSelectClass?: (classId: string) => void;
   onLogout?: () => void;
   theme: 'light' | 'dark';
   onToggleTheme: () => void;
@@ -29,6 +30,7 @@ interface TambahMataKuliahPageProps {
 
 export const TambahMataKuliahPage: React.FC<TambahMataKuliahPageProps> = ({
   onNavigate,
+  onSelectClass,
   onLogout,
   theme,
   onToggleTheme,
@@ -52,7 +54,7 @@ export const TambahMataKuliahPage: React.FC<TambahMataKuliahPageProps> = ({
 
   // State UI sidebar dan umpan balik simpan
   const [courseMenuOpen, setCourseMenuOpen] = useState(true);
-  const [sidebarCourses, setSidebarCourses] = useState<string[]>([]);
+  const [sidebarClasses, setSidebarClasses] = useState<ClassRoomItem[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
@@ -61,12 +63,12 @@ export const TambahMataKuliahPage: React.FC<TambahMataKuliahPageProps> = ({
     if (!token) return;
 
     coursesApi
-      .findMyCourses()
-      .then((courses) => {
-        setSidebarCourses(courses.map((c) => c.name));
+      .getTeachingClasses()
+      .then((res) => {
+        setSidebarClasses(res.classes);
       })
       .catch(() => {
-        setSidebarCourses([]);
+        setSidebarClasses([]);
       });
   }, []);
 
@@ -138,17 +140,26 @@ export const TambahMataKuliahPage: React.FC<TambahMataKuliahPageProps> = ({
       const courseRes = await coursesApi.createCourse(payload.course);
       const createdCourseId = courseRes.course.id;
       const classRes = await coursesApi.createClassRoom(createdCourseId, payload.classRoom);
+      const createdClassId = classRes.classRoom?.id || classRes.id;
       const savedClassCode = classRes.classRoom?.classCode || classRes.classCode || trimmedClassCode || 'otomatis';
 
       if (onCourseCreated) {
         onCourseCreated(payload);
       }
 
-      setSidebarCourses((prev) => (prev.includes(trimmedName) ? prev : [trimmedName, ...prev]));
+      if (createdClassId && onSelectClass) {
+        onSelectClass(createdClassId);
+        return;
+      }
+
+      if (classRes.classRoom) {
+        setSidebarClasses((prev) => [classRes.classRoom!, ...prev]);
+      }
       setFeedback({
         type: 'success',
         message: `Berhasil disimpan ke database! Mata kuliah "${trimmedCode} — ${trimmedName}" (${trimmedClassName}, kode: ${savedClassCode}).`,
       });
+      onNavigate('people');
     } catch (err) {
       setFeedback({
         type: 'error',
@@ -265,7 +276,7 @@ export const TambahMataKuliahPage: React.FC<TambahMataKuliahPageProps> = ({
                       <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
                       <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
                     </svg>
-                    <span>Mata Kuliah</span>
+                    <span>Class</span>
                   </span>
                   <svg
                     className={`w-4 h-4 transition-transform ${courseMenuOpen ? 'rotate-180' : ''}`}
@@ -281,19 +292,21 @@ export const TambahMataKuliahPage: React.FC<TambahMataKuliahPageProps> = ({
                 </button>
 
                 {courseMenuOpen && (
-                  <div className="pl-unit-6 pr-unit-2 py-unit-1 flex flex-col gap-unit-2">
-                    {sidebarCourses.length === 0 ? (
-                      <span className="font-body text-body-sm text-light-on-surface/80 dark:text-dark-muted">
+                  <div className="pl-unit-4 flex flex-col gap-unit-1">
+                    {sidebarClasses.length === 0 ? (
+                      <span className="px-unit-3 py-unit-2 font-body text-body-sm text-light-on-surface/80 dark:text-dark-muted">
                         Belum ada kelas
                       </span>
                     ) : (
-                      sidebarCourses.map((courseTitle) => (
-                        <span
-                          key={courseTitle}
-                          className="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface truncate"
+                      sidebarClasses.map((cls) => (
+                        <button
+                          key={cls.id}
+                          type="button"
+                          onClick={() => (onSelectClass ? onSelectClass(cls.id) : onNavigate('people'))}
+                          className="flex items-center px-unit-3 py-unit-2 border-[2px] border-transparent hover:border-light-line dark:hover:border-dark-line rounded-sm text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-2 dark:hover:bg-dark-surface-2 font-body text-body-sm text-left bg-transparent cursor-pointer"
                         >
-                          {courseTitle}
-                        </span>
+                          <span className="truncate">{cls.course?.name ?? cls.name}</span>
+                        </button>
                       ))
                     )}
                   </div>
@@ -363,10 +376,10 @@ export const TambahMataKuliahPage: React.FC<TambahMataKuliahPageProps> = ({
 
               <div className="flex flex-col gap-unit-1 pt-unit-1">
                 <span className="font-mono text-label-sm uppercase text-light-primary-text dark:text-dark-primary-text">
-                  Tambah Mata Kuliah
+                  Tambah Mata Kuliah/Kelas
                 </span>
                 <h1 className="font-headline text-headline-lg-mobile lg:text-headline-lg text-light-on-surface dark:text-dark-on-surface">
-                  Tambah Mata Kuliah Baru
+                  Tambah Mata Kuliah/Kelas Baru
                 </h1>
                 <p className="font-body text-body-md text-light-muted dark:text-dark-muted max-w-prose">
                   Lengkapi identitas mata kuliah, semester aktif, dan kode gabung agar mahasiswa dapat terdaftar ke kelas serta kelompok PBL.
@@ -387,7 +400,7 @@ export const TambahMataKuliahPage: React.FC<TambahMataKuliahPageProps> = ({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-unit-4">
                   <label className="flex flex-col gap-unit-2">
-                    <span className="font-label text-label-md">Kode mata kuliah</span>
+                    <span className="font-label text-label-md">Kode mata kuliah/kelas</span>
                     <input
                       type="text"
                       maxLength={50}
@@ -420,7 +433,7 @@ export const TambahMataKuliahPage: React.FC<TambahMataKuliahPageProps> = ({
                 </div>
 
                 <label className="flex flex-col gap-unit-2">
-                  <span className="font-label text-label-md">Nama mata kuliah</span>
+                  <span className="font-label text-label-md">Nama mata kuliah/kelas</span>
                   <input
                     type="text"
                     maxLength={255}
@@ -433,7 +446,7 @@ export const TambahMataKuliahPage: React.FC<TambahMataKuliahPageProps> = ({
                 </label>
 
                 <label className="flex flex-col gap-unit-2">
-                  <span className="font-label text-label-md">Deskripsi mata kuliah</span>
+                  <span className="font-label text-label-md">Deskripsi mata kuliah/kelas</span>
                   <textarea
                     rows={3}
                     value={description}
@@ -541,8 +554,8 @@ export const TambahMataKuliahPage: React.FC<TambahMataKuliahPageProps> = ({
                     role="status"
                     aria-live="polite"
                     className={`p-unit-3 border-[2px] border-light-line dark:border-dark-line rounded font-body text-body-sm font-bold ${feedback.type === 'error'
-                        ? 'bg-red-100 dark:bg-red-950 text-light-danger dark:text-dark-danger'
-                        : 'bg-light-primary-soft dark:bg-dark-primary-soft text-light-primary-text dark:text-dark-primary-text'
+                      ? 'bg-red-100 dark:bg-red-950 text-light-danger dark:text-dark-danger'
+                      : 'bg-light-primary-soft dark:bg-dark-primary-soft text-light-primary-text dark:text-dark-primary-text'
                       }`}
                   >
                     {feedback.message}
