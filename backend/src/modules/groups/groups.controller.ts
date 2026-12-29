@@ -19,6 +19,8 @@ import { JoinGroupDto } from './dto/join-group.dto.js';
 import { UpdateGroupMemberDto } from './dto/update-group-member.dto.js';
 import { AddGroupDto } from './dto/add-group.dto.js';
 import { UpdateGroupDto } from './dto/update-group.dto.js';
+import { AssignGroupMemberDto } from './dto/assign-group-member.dto.js';
+import { MoveGroupMemberDto } from './dto/move-group-member.dto.js';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard.js';
 import { RolesGuard } from '../../common/guards/roles.guard.js';
 import { Roles } from '../../common/decorators/roles.decorator.js';
@@ -84,6 +86,15 @@ export class GroupsController {
     return this.groupsService.addGroup(projectId, req.user.sub, dto);
   }
 
+  @Get('projects/:projectId/unassigned-students')
+  @Roles(UserRole.DOSEN)
+  getUnassignedStudents(
+    @Param('projectId') projectId: string,
+    @Request() req: AuthRequest,
+  ) {
+    return this.groupsService.getUnassignedStudents(projectId, req.user.sub);
+  }
+
   @Get('projects/:projectId')
   getProjectGroups(
     @Param('projectId') projectId: string,
@@ -94,6 +105,17 @@ export class GroupsController {
       req.user.sub,
       req.user.role,
     );
+  }
+
+  @Post(':groupId/members')
+  @Roles(UserRole.DOSEN)
+  @HttpCode(HttpStatus.CREATED)
+  assignMemberManual(
+    @Param('groupId') groupId: string,
+    @Request() req: AuthRequest,
+    @Body() dto: AssignGroupMemberDto,
+  ) {
+    return this.groupsService.assignMemberManual(groupId, req.user.sub, dto);
   }
 
   @Post(':groupId/join')
@@ -113,6 +135,16 @@ export class GroupsController {
     return this.groupsService.leaveGroup(groupId, req.user.sub);
   }
 
+  @Patch('members/:membershipId/move')
+  @Roles(UserRole.DOSEN)
+  moveMemberManual(
+    @Param('membershipId') membershipId: string,
+    @Request() req: AuthRequest,
+    @Body() dto: MoveGroupMemberDto,
+  ) {
+    return this.groupsService.moveMemberManual(membershipId, req.user.sub, dto);
+  }
+
   @Patch('members/:membershipId')
   updateGroupMember(
     @Param('membershipId') membershipId: string,
@@ -125,6 +157,15 @@ export class GroupsController {
       req.user.role,
       dto,
     );
+  }
+
+  @Delete('members/:membershipId')
+  @Roles(UserRole.DOSEN)
+  removeMemberManual(
+    @Param('membershipId') membershipId: string,
+    @Request() req: AuthRequest,
+  ) {
+    return this.groupsService.removeMemberManual(membershipId, req.user.sub);
   }
 
   @Patch(':groupId')

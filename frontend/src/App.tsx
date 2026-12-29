@@ -206,6 +206,10 @@ export default function App() {
           {currentPage === 'tambah-mata-kuliah' && (
             <TambahMataKuliahPage
               onNavigate={(p) => navigateTo(p as PageRoute)}
+              onSelectClass={(classId) => {
+                setSelectedClassId(classId);
+                navigateTo('people');
+              }}
               onLogout={handleLogout}
               theme={theme}
               onToggleTheme={toggleTheme}
