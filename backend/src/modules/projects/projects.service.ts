@@ -15,7 +15,11 @@ import {
 import { ProjectTemplate } from './entities/project-template.entity.js';
 import { Course } from '../courses/entities/course.entity.js';
 import { ClassRoom } from '../courses/entities/class-room.entity.js';
-import { User } from '../users/entities/user.entity.js';
+import {
+  ClassMember,
+  ClassMemberStatus,
+} from '../courses/entities/class-member.entity.js';
+import { User, UserRole } from '../users/entities/user.entity.js';
 import { CreateProjectDto } from './dto/create-project.dto.js';
 import { CreateProjectFromTemplateDto } from './dto/create-project-from-template.dto.js';
 import { UpdateProjectDto } from './dto/update-project.dto.js';
@@ -248,6 +252,80 @@ export class ProjectsService {
     };
   }
 
+  async getStudentEnrolledProjects(studentId: string) {
+    const memberships = await this.em.find(
+      ClassMember,
+      {
+        student: studentId,
+        status: ClassMemberStatus.ACTIVE,
+        classRoom: { isActive: true },
+      },
+      { populate: ['classRoom', 'classRoom.course'] },
+    );
+
+    if (memberships.length === 0) {
+      return {
+        totalProjects: 0,
+        isEmpty: true,
+        projects: [],
+      };
+    }
+
+    const classRoomIds = Array.from(
+      new Set(memberships.map((m) => m.classRoom.id)),
+    );
+    const courseIds = Array.from(
+      new Set(memberships.map((m) => m.classRoom.course.id)),
+    );
+
+    const projects = await this.em.find(
+      Project,
+      {
+        status: ProjectStatus.ACTIVE,
+        $or: [
+          { classRoom: { $in: classRoomIds } },
+          { classRoom: null, course: { $in: courseIds } },
+        ],
+      },
+      {
+        populate: ['course', 'classRoom'],
+        orderBy: { createdAt: 'DESC' },
+      },
+    );
+
+    return {
+      totalProjects: projects.length,
+      isEmpty: projects.length === 0,
+      projects: projects.map((prj) => ({
+        id: prj.id,
+        title: prj.title,
+        description: prj.description ?? null,
+        inviteCode: prj.inviteCode,
+        status: prj.status,
+        config: prj.config,
+        course: {
+          id: prj.course.id,
+          code: prj.course.code,
+          name: prj.course.name,
+        },
+        classRoom: prj.classRoom
+          ? {
+              id: prj.classRoom.id,
+              name: prj.classRoom.name,
+            }
+          : null,
+        createdAt: prj.createdAt,
+      })),
+    };
+  }
+
+  async getProjectsByRole(userId: string, role: UserRole) {
+    if (role === UserRole.DOSEN) {
+      return this.getLecturerProjects(userId);
+    }
+    return this.getStudentEnrolledProjects(userId);
+  }
+
   async getLecturerProjectTemplates(lecturerId: string) {
     const templates = await this.em.find(
       ProjectTemplate,
@@ -278,7 +356,7 @@ export class ProjectsService {
     };
   }
 
-  async getProjectById(projectId: string, lecturerId: string) {
+  async getProjectById(projectId: string, userId: string, role: UserRole) {
     const project = await this.em.findOne(
       Project,
       { id: projectId },
@@ -289,8 +367,31 @@ export class ProjectsService {
       throw new NotFoundException('Project tidak ditemukan');
     }
 
-    if (project.lecturer.id !== lecturerId) {
-      throw new ForbiddenException('Anda tidak memiliki akses ke project ini');
+    if (role === UserRole.DOSEN) {
+      if (project.lecturer.id !== userId) {
+        throw new ForbiddenException('Anda tidak memiliki akses ke project ini');
+      }
+    } else {
+      if (project.status !== ProjectStatus.ACTIVE) {
+        throw new ForbiddenException('Project belum aktif');
+      }
+      const hasAccess = project.classRoom
+        ? await this.em.findOne(ClassMember, {
+            classRoom: project.classRoom.id,
+            student: userId,
+            status: ClassMemberStatus.ACTIVE,
+          })
+        : await this.em.findOne(ClassMember, {
+            student: userId,
+            status: ClassMemberStatus.ACTIVE,
+            classRoom: { course: project.course.id, isActive: true },
+          });
+
+      if (!hasAccess) {
+        throw new ForbiddenException(
+          'Anda belum terdaftar pada kelas untuk project ini',
+        );
+      }
     }
 
     return {

@@ -17,6 +17,8 @@ import { CreateGroupSlotsDto } from './dto/create-group-slots.dto.js';
 import { SetStudentGroupAccessDto } from './dto/set-student-group-access.dto.js';
 import { JoinGroupDto } from './dto/join-group.dto.js';
 import { UpdateGroupMemberDto } from './dto/update-group-member.dto.js';
+import { AddGroupDto } from './dto/add-group.dto.js';
+import { UpdateGroupDto } from './dto/update-group.dto.js';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard.js';
 import { RolesGuard } from '../../common/guards/roles.guard.js';
 import { Roles } from '../../common/decorators/roles.decorator.js';
@@ -71,6 +73,17 @@ export class GroupsController {
     return this.groupsService.randomizeGroups(projectId, req.user.sub, dto);
   }
 
+  @Post('projects/:projectId')
+  @Roles(UserRole.DOSEN)
+  @HttpCode(HttpStatus.CREATED)
+  addGroup(
+    @Param('projectId') projectId: string,
+    @Request() req: AuthRequest,
+    @Body() dto?: AddGroupDto,
+  ) {
+    return this.groupsService.addGroup(projectId, req.user.sub, dto);
+  }
+
   @Get('projects/:projectId')
   getProjectGroups(
     @Param('projectId') projectId: string,
@@ -94,6 +107,12 @@ export class GroupsController {
     return this.groupsService.joinGroupSlot(groupId, req.user.sub, dto);
   }
 
+  @Delete(':groupId/leave')
+  @Roles(UserRole.MAHASISWA)
+  leaveGroup(@Param('groupId') groupId: string, @Request() req: AuthRequest) {
+    return this.groupsService.leaveGroup(groupId, req.user.sub);
+  }
+
   @Patch('members/:membershipId')
   updateGroupMember(
     @Param('membershipId') membershipId: string,
@@ -106,6 +125,16 @@ export class GroupsController {
       req.user.role,
       dto,
     );
+  }
+
+  @Patch(':groupId')
+  @Roles(UserRole.DOSEN)
+  updateGroup(
+    @Param('groupId') groupId: string,
+    @Request() req: AuthRequest,
+    @Body() dto: UpdateGroupDto,
+  ) {
+    return this.groupsService.updateGroup(groupId, req.user.sub, dto);
   }
 
   @Delete(':groupId')

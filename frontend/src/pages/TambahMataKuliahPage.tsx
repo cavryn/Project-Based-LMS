@@ -20,6 +20,7 @@ export interface CourseFormPayload {
 
 interface TambahMataKuliahPageProps {
   onNavigate: (page: string) => void;
+  onLogout?: () => void;
   theme: 'light' | 'dark';
   onToggleTheme: () => void;
   currentUser?: string;
@@ -28,6 +29,7 @@ interface TambahMataKuliahPageProps {
 
 export const TambahMataKuliahPage: React.FC<TambahMataKuliahPageProps> = ({
   onNavigate,
+  onLogout,
   theme,
   onToggleTheme,
   currentUser = 'Dr. Hendra Wijaya · NIP 19840512',
@@ -312,8 +314,28 @@ export const TambahMataKuliahPage: React.FC<TambahMataKuliahPageProps> = ({
             </nav>
           </div>
 
-          <div className="pt-unit-4 border-t-[2px] border-light-line dark:border-dark-line font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface break-words">
-            {currentUser}
+          <div className="pt-unit-4 border-t-[2px] border-light-line dark:border-dark-line flex flex-col gap-unit-2">
+            <div className="nb-shadow-sm w-full bg-light-surface dark:bg-dark-surface border-[2px] border-light-line dark:border-dark-line rounded px-unit-3 py-unit-2 font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface break-words">
+              {currentUser}
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                if (onLogout) {
+                  onLogout();
+                } else {
+                  try {
+                    localStorage.removeItem(TOKEN_STORAGE_KEY);
+                  } catch {
+                    // ignore
+                  }
+                  onNavigate('login');
+                }
+              }}
+              className="nb-btn w-full min-h-10 px-unit-3 py-unit-2 border-[2px] border-light-line dark:border-dark-line rounded bg-light-danger dark:bg-dark-danger text-light-on-danger dark:text-dark-on-danger font-label text-label-sm cursor-pointer text-center"
+            >
+              Keluar
+            </button>
           </div>
         </aside>
 

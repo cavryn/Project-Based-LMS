@@ -3,15 +3,18 @@ import { AnimatePresence, motion } from 'motion/react';
 import {
   coursesApi,
   getApiErrorMessage,
+  projectsApi,
   TOKEN_STORAGE_KEY,
   USER_STORAGE_KEY,
   type AuthUser,
   type ClassMembersResponse,
   type ClassRoomItem,
+  type ProjectItem,
 } from '../lib/api';
 
 interface PeoplePageProps {
   onNavigate: (page: string) => void;
+  onLogout?: () => void;
   theme: 'light' | 'dark';
   onToggleTheme: () => void;
   activeRole: 'dosen' | 'mahasiswa';
@@ -32,6 +35,7 @@ function getInitials(fullName: string): string {
 
 export const PeoplePage: React.FC<PeoplePageProps> = ({
   onNavigate,
+  onLogout,
   theme,
   onToggleTheme,
   activeRole,
@@ -48,6 +52,8 @@ export const PeoplePage: React.FC<PeoplePageProps> = ({
   const [selectedClassId, setSelectedClassId] = useState<string>('');
   const [membersData, setMembersData] = useState<ClassMembersResponse | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [courseProjects, setCourseProjects] = useState<ProjectItem[]>([]);
+  const [isLoadingProjects, setIsLoadingProjects] = useState(false);
 
   // State form dosen: search bar & hasil pencarian mahasiswa (identities)
   const [showEnrollBox, setShowEnrollBox] = useState(false);
@@ -125,6 +131,29 @@ export const PeoplePage: React.FC<PeoplePageProps> = ({
   useEffect(() => {
     loadMyClasses(initialClassId);
   }, [loadMyClasses, initialClassId]);
+
+  useEffect(() => {
+    if (activeTab !== 'project') return;
+    const token = localStorage.getItem(TOKEN_STORAGE_KEY);
+    if (!token) return;
+
+    setIsLoadingProjects(true);
+    projectsApi
+      .getProjects()
+      .then((list) => {
+        const courseId = membersData?.classRoom?.course?.id;
+        const filtered = courseId
+          ? list.filter((p) => p.course?.id === courseId || p.classRoom?.id === selectedClassId)
+          : list;
+        setCourseProjects(filtered);
+      })
+      .catch(() => {
+        setCourseProjects([]);
+      })
+      .finally(() => {
+        setIsLoadingProjects(false);
+      });
+  }, [activeTab, membersData, selectedClassId]);
 
   const handleSelectClass = async (classId: string) => {
     setSelectedClassId(classId);
@@ -446,7 +475,7 @@ export const PeoplePage: React.FC<PeoplePageProps> = ({
                       <button
                         type="button"
                         onClick={() => onNavigate('tambah-mata-kuliah')}
-                        className="mt-unit-1 px-unit-3 py-unit-1 text-left font-mono text-mono-sm font-bold text-light-primary-text dark:text-dark-primary-text underline bg-transparent border-none cursor-pointer"
+                        className="mt-unit-1 flex items-center px-unit-3 py-unit-2 border-[2px] border-transparent hover:border-light-line dark:hover:border-dark-line rounded-sm text-light-primary-text dark:text-dark-primary-text hover:bg-light-surface-2 dark:hover:bg-dark-surface-2 font-mono text-mono-sm font-bold text-left bg-transparent cursor-pointer"
                       >
                         + Tambah Mata Kuliah
                       </button>
@@ -469,15 +498,9 @@ export const PeoplePage: React.FC<PeoplePageProps> = ({
 
               <button
                 type="button"
-                disabled={!isDosen}
-                aria-disabled={!isDosen}
-                onClick={isDosen ? () => onNavigate('project') : undefined}
-                title={isDosen ? 'Kelola Project & Template' : 'Fitur Project mahasiswa belum tersedia'}
-                className={
-                  isDosen
-                    ? 'flex items-center gap-unit-3 px-unit-3 py-unit-2 rounded font-label text-label-md text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface/60 dark:hover:bg-dark-surface/60 bg-transparent border-none cursor-pointer text-left'
-                    : 'flex items-center gap-unit-3 px-unit-3 py-unit-2 rounded font-label text-label-md text-light-on-surface/60 dark:text-dark-muted bg-transparent border-none cursor-not-allowed opacity-60 text-left'
-                }
+                onClick={() => onNavigate('project')}
+                title={isDosen ? 'Kelola Project & Kelompok' : 'Pilih Kelompok Project'}
+                className="flex items-center gap-unit-3 px-unit-3 py-unit-2 rounded font-label text-label-md text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface/60 dark:hover:bg-dark-surface/60 bg-transparent border-none cursor-pointer text-left"
               >
                 <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="square" aria-hidden="true">
                   <path d="M4 21V4" />
@@ -488,8 +511,31 @@ export const PeoplePage: React.FC<PeoplePageProps> = ({
             </nav>
           </div>
 
-          <div className="pt-unit-4 border-t-[2px] border-light-line dark:border-dark-line font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface break-words">
-            {savedUser ? `${savedUser.name} · ${savedUser.identifier}` : currentUser}
+          <div className="pt-unit-4 border-t-[2px] border-light-line dark:border-dark-line flex flex-col gap-unit-2">
+            <div className="nb-shadow-sm w-full bg-light-surface dark:bg-dark-surface border-[2px] border-light-line dark:border-dark-line rounded px-unit-3 py-unit-2 font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface break-words">
+              {savedUser
+                ? `${savedUser.name} · ${isDosen ? 'NIP/NUPTK' : 'NIM'} ${savedUser.identifier}`
+                : currentUser}
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                if (onLogout) {
+                  onLogout();
+                } else {
+                  try {
+                    localStorage.removeItem(TOKEN_STORAGE_KEY);
+                    localStorage.removeItem(USER_STORAGE_KEY);
+                  } catch {
+                    // ignore
+                  }
+                  onNavigate('login');
+                }
+              }}
+              className="nb-btn w-full min-h-10 px-unit-3 py-unit-2 border-[2px] border-light-line dark:border-dark-line rounded bg-light-danger dark:bg-dark-danger text-light-on-danger dark:text-dark-on-danger font-label text-label-sm cursor-pointer text-center"
+            >
+              Keluar
+            </button>
           </div>
         </aside>
 
@@ -831,6 +877,101 @@ export const PeoplePage: React.FC<PeoplePageProps> = ({
                     </div>
                   )}
                 </div>
+              </div>
+            ) : activeTab === 'project' ? (
+              <div className="nb-shadow-lg bg-light-surface dark:bg-dark-surface border-[3px] border-light-line dark:border-dark-line rounded p-unit-6 lg:p-unit-8 flex flex-col gap-unit-6">
+                <div className="flex flex-wrap items-start justify-between gap-unit-4">
+                  <div className="flex flex-col gap-unit-1">
+                    <h2 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
+                      Project Mata Kuliah
+                    </h2>
+                    <p className="font-body text-body-sm text-light-muted dark:text-dark-muted">
+                      {isDosen
+                        ? `Daftar project yang terhubung dengan ${courseName}`
+                        : `Kelola atau pilih kelompok project untuk ${courseName}`}
+                    </p>
+                  </div>
+                  {isDosen && (
+                    <button
+                      type="button"
+                      onClick={() => onNavigate('project')}
+                      className="nb-btn inline-flex items-center justify-center min-h-11 px-unit-4 py-unit-2 border-[3px] border-light-line dark:border-dark-line rounded bg-light-primary dark:bg-dark-primary hover:bg-light-primary-hover dark:hover:bg-dark-primary-hover text-light-on-primary dark:text-dark-on-primary font-label text-label-md cursor-pointer"
+                    >
+                      Kelola Project →
+                    </button>
+                  )}
+                </div>
+
+                {isLoadingProjects ? (
+                  <div className="p-unit-6 text-center font-mono text-mono-sm text-light-muted dark:text-dark-muted">
+                    Memuat daftar project mata kuliah...
+                  </div>
+                ) : courseProjects.length === 0 ? (
+                  <div className="border-[2px] border-dashed border-light-line dark:border-dark-line rounded p-unit-6 text-center font-body text-body-sm text-light-muted dark:text-dark-muted">
+                    {isDosen ? (
+                      <>
+                        Belum ada project untuk mata kuliah ini. Klik{' '}
+                        <strong>Kelola Project →</strong> untuk membuat project baru.
+                      </>
+                    ) : (
+                      'Belum ada project untuk mata kuliah ini.'
+                    )}
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-unit-4 items-stretch">
+                    {courseProjects.map((project) => (
+                      <article
+                        key={project.id}
+                        onClick={() => {
+                          try {
+                            if (isDosen) {
+                              localStorage.setItem('pbl-open-lecturer-project-detail', project.id);
+                            } else {
+                              localStorage.setItem('pbl-last-student-project-id', project.id);
+                              localStorage.setItem('pbl-open-student-project-detail', project.id);
+                            }
+                          } catch {
+                            // ignore
+                          }
+                          onNavigate('project');
+                        }}
+                        className="nb-card bg-light-surface dark:bg-dark-surface-2 border-[3px] border-light-line dark:border-dark-line rounded p-unit-6 flex flex-col justify-between gap-unit-4 h-full cursor-pointer"
+                      >
+                        <div className="flex flex-col gap-unit-2">
+                          <div className="flex items-center justify-between gap-unit-2">
+                            <span className="inline-flex px-unit-2 py-unit-1 border-[2px] border-light-line dark:border-dark-line rounded-sm bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-mono text-label-sm uppercase">
+                              {project.course?.code ?? courseCode}
+                            </span>
+                            <span className="font-mono text-mono-sm uppercase text-light-muted dark:text-dark-muted">
+                              {project.status}
+                            </span>
+                          </div>
+                          {(project.course?.name || courseName) && (
+                            <span className="self-start inline-flex px-unit-2 py-unit-1 border-[2px] border-light-line dark:border-dark-line rounded-sm bg-warn text-on-warn font-mono text-label-sm uppercase truncate max-w-full">
+                              {project.course?.name ?? courseName}
+                            </span>
+                          )}
+                          <h3 className="font-headline text-headline-sm text-light-on-surface dark:text-dark-on-surface">
+                            {project.title}
+                          </h3>
+                          {project.description && (
+                            <p className="font-body text-body-sm text-light-muted dark:text-dark-muted line-clamp-2">
+                              {project.description}
+                            </p>
+                          )}
+                        </div>
+                        <div className="pt-unit-3 border-t-[2px] border-light-line/20 dark:border-dark-line/40 flex items-center justify-between gap-unit-2">
+                          <span className="font-mono text-mono-sm text-light-muted dark:text-dark-muted">
+                            Kode: {project.inviteCode}
+                          </span>
+                          <span className="font-label text-label-sm text-light-primary-text dark:text-dark-primary-text">
+                            {isDosen ? 'Kelola Kelompok →' : 'Lihat Kelompok →'}
+                          </span>
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                )}
               </div>
             ) : (
               <div className="nb-shadow-lg bg-light-surface dark:bg-dark-surface border-[3px] border-light-line dark:border-dark-line rounded p-unit-8 text-center font-body text-body-md text-light-muted dark:text-dark-muted">
